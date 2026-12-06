@@ -24,6 +24,8 @@
     .hud .found strong { color: var(--text); font-weight: 600; }
     .hud button { background: none; border: 1px solid rgba(255,255,255,.2); color: var(--text); border-radius: 999px; padding: 0.15rem 0.65rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
     .hud button:hover { border-color: var(--text); }
+    canvas#c { cursor: grab; touch-action: none; }
+    canvas#c.grabbing { cursor: grabbing; }
     .speed { position: fixed; left: 16px; bottom: 16px; padding: 0.6rem 1rem; z-index: 5; font-variant-numeric: tabular-nums; }
     .speed b { font-size: 1.6rem; letter-spacing: -0.03em; }
     .speed span { color: var(--muted); font-size: 0.8rem; margin-left: 0.3rem; }
@@ -105,11 +107,11 @@
     <span class="found" id="found"></span>
     <button id="carBtn" title="Araba değiştir (C)">Araba</button>
     <button id="sndBtn" title="Ses (M)">Ses: açık</button>
-    <button id="dayBtn" title="Gündüz / gece (N)">Gündüz</button>
+    <button id="dayBtn" title="Gündüz / gün batımı / gece (N)">Gündüz</button>
     <a href="index.html">← Klasik site</a>
   </div>
   <div class="speed glass"><b id="speed">0</b><span>km/s</span></div>
-  <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> gece/gündüz · <kbd>C</kbd> araba · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön</div>
+  <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> ışık · <kbd>C</kbd> araba · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön · sürükle: etrafa bak</div>
   <canvas id="map" width="320" height="320"></canvas>
   <div class="toast glass" id="toast"></div>
   <div class="rotate glass"><b>↻</b>Telefonu yan çevir, oyun yatay açıldı.</div>
@@ -133,7 +135,7 @@
   <div class="start" id="start">
     <div class="box glass">
       <h1 id="startTitle"></h1>
-      <p>Arabayla dünyayı gez. Yol kenarındaki panolar projelerim; önündeki halkaya girince detayları açılır. Parlayan veri kristallerini topla, rampadan uç, küpleri dağıt.</p>
+      <p>Arabayla dünyayı gez. Yol kenarındaki panolar projelerim; önündeki halkaya girince detayları açılır. Parlayan veri kristallerini topla, rampadan uç, küpleri dağıt. Ekranı sürükleyerek etrafa bakabilirsin.</p>
       <div class="car-pick" id="carPick"></div>
       <button class="btn primary" id="go">Sürmeye başla</button>
       <small>Klavye: W A S D veya ok tuşları · Telefonda ekrandaki butonlar</small>
@@ -208,7 +210,7 @@
     // ---------- Zemin ----------
     const R = 42; // halka yolun yarıçapı
     const groundMat = mat(0x0c0c0e, { roughness: 1 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), groundMat);
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
     scene.add(ground);
     let grid = null;
@@ -338,28 +340,166 @@
       stations.push({ it, x: zx, z: zz, a, ring, seen: false });
     });
 
-    // ---------- Ağaçlar ----------
-    const treeMat = mat(0x3b3b3f, { roughness: 0.8 }), trunkMat = mat(0x1c1c1e);
-    const coneGeo = new THREE.ConeGeometry(1.4, 3.6, 6), trunkGeo = new THREE.CylinderGeometry(0.25, 0.3, 1.2, 6);
-    for (let placed = 0; placed < 90; ) {
-      const x = rand(-140, 140), z = rand(-140, 140), d = Math.hypot(x, z);
-      if (Math.abs(d - R) < 16 || d < 14 || (Math.abs(x) < 9 && z < -R + 4 && z > -105)) continue;
-      if (Math.abs(x) < 20 && z > -88 && z < -68) continue;
-      const tr = new THREE.Group(), sc = rand(0.7, 1.5);
-      const cone = new THREE.Mesh(coneGeo, treeMat); cone.position.y = 2.9; cone.castShadow = true;
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 0.6; trunk.castShadow = true;
-      tr.add(cone, trunk); tr.scale.setScalar(sc); tr.position.set(x, 0, z); tr.rotation.y = rand(0, 6);
-      scene.add(tr);
-      obstacles.push({ x, z, r: 0.6 * sc });
-      placed++;
+    // ---------- Doğa: gökyüzü, doku, ağaçlar, çalılar, çiçekler, kayalar, gölet, bulutlar ----------
+    const noiseTex = (n, spread, rp, size = 256) => {
+      const cv = document.createElement("canvas"); cv.width = cv.height = size;
+      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; g.beginPath(); g.arc(Math.random() * size, Math.random() * size, rand(10, 40), 0, 7); g.fill(); }
+      for (let i = 0; i < n; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * spread})`; g.fillRect(Math.random() * size, Math.random() * size, 2, 2); }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rp, rp); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+    };
+    groundMat.map = noiseTex(7000, 0.35, 160);
+    roadMat.map = noiseTex(9000, 0.45, 30);
+
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    [R - 4.1, R + 4.1].forEach((r) => {
+      const e = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r + 0.12, 160), edgeMat);
+      e.rotation.x = -Math.PI / 2; e.position.y = 0.035; scene.add(e);
+    });
+
+    const skyCanvas = document.createElement("canvas"); skyCanvas.width = 4; skyCanvas.height = 512;
+    const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(360, 32, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
+    sky.renderOrder = -1; scene.add(sky);
+    const paintSky = ([top, mid, bot]) => {
+      const g = skyCanvas.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 512);
+      gr.addColorStop(0, top); gr.addColorStop(0.44, mid); gr.addColorStop(0.5, bot); gr.addColorStop(1, bot);
+      g.fillStyle = gr; g.fillRect(0, 0, 4, 512); skyTex.needsUpdate = true;
+    };
+    const starPos = [];
+    for (let i = 0; i < 800; i++) {
+      const u = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 1.4, r = 340;
+      starPos.push(Math.cos(u) * Math.cos(v) * r, Math.sin(v) * r, Math.sin(u) * Math.cos(v) * r);
     }
+    const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false }));
+    sky.add(stars);
+
+    const POND = { x: -72, z: 38, r: 12 };
+    const freeSpot = (x, z, pad = 0) => {
+      const d = Math.hypot(x, z);
+      return !(Math.abs(d - R) < 14 + pad || d < 14 || (Math.abs(x) < 10 && z < -R + 4 && z > -108) ||
+        (Math.abs(x) < 20 && z > -88 && z < -68) || Math.hypot(x - POND.x, z - POND.z) < POND.r + 3);
+    };
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 2.5, 48), mat(0xd9c38f, { roughness: 1 }));
+    sand.rotation.x = -Math.PI / 2; sand.position.set(POND.x, 0.015, POND.z); sand.receiveShadow = true; scene.add(sand);
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x3a8fd0, roughness: 0.15, metalness: 0.2 });
+    const water = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), waterMat);
+    water.rotation.x = -Math.PI / 2; water.position.set(POND.x, 0.03, POND.z); scene.add(water);
+    obstacles.push({ x: POND.x, z: POND.z, r: POND.r - 0.5 });
+
+    const leafMats = [0x2f6b2f, 0x3f8a3a, 0x4f9d43, 0x6aa84f, 0xd9a521, 0xd2691e].map((c) => mat(c, { roughness: 0.85, flatShading: true }));
+    const trunkMat = mat(0x6b4a2f, { roughness: 0.9 });
+    const coneGeo = new THREE.ConeGeometry(1.4, 2.6, 7), roundGeo = new THREE.IcosahedronGeometry(1.6, 0), trunkGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6);
+    const trees = [];
+    for (let placed = 0; placed < 120; ) {
+      const x = rand(-160, 160), z = rand(-160, 160);
+      if (!freeSpot(x, z)) continue;
+      const tr = new THREE.Group(), sc = rand(0.8, 1.6), pine = Math.random() < 0.45;
+      const leaf = leafMats[pine ? (Math.random() * 2) | 0 : Math.random() < 0.8 ? 1 + ((Math.random() * 3) | 0) : 4 + ((Math.random() * 2) | 0)];
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 0.8; trunk.castShadow = true; tr.add(trunk);
+      if (pine) [[2.2, 1], [3.5, 0.78], [4.6, 0.55]].forEach(([y, k]) => { const c = new THREE.Mesh(coneGeo, leaf); c.position.y = y; c.scale.setScalar(k); c.castShadow = true; tr.add(c); });
+      else { const c = new THREE.Mesh(roundGeo, leaf); c.position.y = 3; c.scale.set(1, rand(0.9, 1.25), 1); c.castShadow = true; tr.add(c); }
+      tr.scale.setScalar(sc); tr.position.set(x, 0, z); tr.rotation.y = rand(0, 6);
+      scene.add(tr); trees.push(tr); obstacles.push({ x, z, r: 0.5 * sc }); placed++;
+    }
+
+    const dummy = new THREE.Object3D(), tint = new THREE.Color();
+    const scatter = (geo, material, count, pad, place) => {
+      const im = new THREE.InstancedMesh(geo, material, count);
+      for (let i = 0; i < count; ) {
+        const x = rand(-150, 150), z = rand(-150, 150);
+        if (!freeSpot(x, z, pad)) continue;
+        place(dummy, x, z, i, im); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); i++;
+      }
+      im.castShadow = true; im.receiveShadow = true; scene.add(im); return im;
+    };
+    scatter(roundGeo, mat(0x4c8f3a, { roughness: 0.9, flatShading: true }), 140, -7, (d, x, z) => {
+      d.position.set(x, 0.3, z); d.scale.set(rand(0.35, 0.6), rand(0.3, 0.45), rand(0.35, 0.6)); d.rotation.set(0, rand(0, 6), 0);
+    });
+    const FLOWER = [0xff5c8a, 0xffd23f, 0xffffff, 0xb57bff, 0xff7a3d];
+    let cx = 0, cz = 0;
+    scatter(new THREE.SphereGeometry(0.16, 6, 4), mat(0xffffff, { roughness: 0.6 }), 1800, -8, (d, x, z, i, im) => {
+      if (i % 30 === 0) { cx = x; cz = z; }
+      const fx = cx + rand(-4, 4), fz = cz + rand(-4, 4);
+      d.position.set(freeSpot(fx, fz, -8) ? fx : x, 0.18, freeSpot(fx, fz, -8) ? fz : z); d.scale.setScalar(rand(0.7, 1.3)); d.rotation.set(0, 0, 0);
+      im.setColorAt(i, tint.set(FLOWER[(i / 30 | 0) % FLOWER.length]));
+    });
+    scatter(new THREE.DodecahedronGeometry(1, 0), mat(0x8e8b86, { roughness: 0.95, flatShading: true }), 45, 0, (d, x, z) => {
+      const k = rand(0.4, 1.4); d.position.set(x, k * 0.35, z); d.scale.set(k, k * rand(0.5, 0.8), k * rand(0.8, 1.2)); d.rotation.set(0, rand(0, 6), 0);
+      if (k > 0.8) obstacles.push({ x, z, r: k * 0.8 });
+    });
+
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, fog: false });
+    const clouds = new THREE.Group(); scene.add(clouds);
+    for (let i = 0; i < 20; i++) {
+      const c = new THREE.Group();
+      for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(roundGeo, cloudMat); p.position.set(rand(-7, 7), rand(-1, 1.5), rand(-3, 3)); p.scale.setScalar(rand(1.6, 3.2)); c.add(p); }
+      const a = rand(0, Math.PI * 2), d = rand(45, 170); c.position.set(Math.sin(a) * d, rand(30, 48), Math.cos(a) * d); clouds.add(c);
+    }
+
+    // ---------- Canlılık: kuş sürüleri, ateş böcekleri, gölette halkalar ----------
+    const birdMat = new THREE.MeshBasicMaterial({ color: 0x1d1d1f, side: THREE.DoubleSide });
+    const wingGeo = new THREE.PlaneGeometry(0.9, 0.35); wingGeo.rotateX(-Math.PI / 2); wingGeo.translate(0.45, 0, 0);
+    const flocks = [];
+    for (let f = 0; f < 3; f++) {
+      const g = new THREE.Group(), birds = [];
+      for (let b = 0; b < 6; b++) {
+        const bird = new THREE.Group(), l = new THREE.Mesh(wingGeo, birdMat), r = new THREE.Mesh(wingGeo, birdMat);
+        r.rotation.y = Math.PI; bird.add(l, r);
+        bird.position.set(rand(-4, 4), rand(-1.5, 1.5), rand(-4, 4)); g.add(bird);
+        birds.push({ l, r, ph: rand(0, 6) });
+      }
+      scene.add(g);
+      flocks.push({ g, birds, rad: rand(55, 95), h: rand(18, 28), sp: rand(0.08, 0.14) * (f % 2 ? 1 : -1), a: rand(0, 6) });
+    }
+    const flyPos = [], flyBase = [];
+    for (let i = 0; i < 280; ) {
+      const x = rand(-110, 110), z = rand(-110, 110);
+      if (!freeSpot(x, z, -9)) continue;
+      flyBase.push(x, rand(0.6, 2.2), z, rand(0, 6)); flyPos.push(x, 1, z); i++;
+    }
+    const flyGeo = new THREE.BufferGeometry(); flyGeo.setAttribute("position", new THREE.Float32BufferAttribute(flyPos, 3));
+    const fireflies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: 0xd8ff7a, size: 0.55, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(fireflies);
+    const ripples = [0, 1, 2].map((k) => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; scene.add(m);
+      return { m, off: k / 3, x: POND.x, z: POND.z };
+    });
+    const animateLife = (t, dt) => {
+      for (let i = 0; i < trees.length; i++) trees[i].rotation.z = Math.sin(t * 1.2 + i * 1.7) * 0.03;
+      for (const f of flocks) {
+        if (!f.g.visible) continue;
+        f.a += f.sp * dt;
+        f.g.position.set(Math.sin(f.a) * f.rad, f.h + Math.sin(t * 0.5 + f.rad) * 2, Math.cos(f.a) * f.rad);
+        f.g.rotation.y = f.a + (f.sp > 0 ? Math.PI / 2 : -Math.PI / 2);
+        for (const b of f.birds) { const w = Math.sin(t * 9 + b.ph) * 0.6; b.l.rotation.z = w; b.r.rotation.z = w; }
+      }
+      if (fireflies.visible) {
+        const p = flyGeo.attributes.position.array;
+        for (let i = 0, j = 0; i < p.length; i += 3, j += 4) {
+          const ph = flyBase[j + 3];
+          p[i] = flyBase[j] + Math.sin(t * 0.6 + ph) * 1.5;
+          p[i + 1] = flyBase[j + 1] + Math.sin(t * 1.3 + ph * 2) * 0.4;
+          p[i + 2] = flyBase[j + 2] + Math.cos(t * 0.5 + ph) * 1.5;
+        }
+        flyGeo.attributes.position.needsUpdate = true;
+        fireflies.material.opacity = 0.65 + Math.sin(t * 3) * 0.3;
+      }
+      for (const r of ripples) {
+        const k = (t / 3.5 + r.off) % 1;
+        if (k < 0.02) { const a = rand(0, 6), d = rand(0, POND.r * 0.6); r.x = POND.x + Math.sin(a) * d; r.z = POND.z + Math.cos(a) * d; }
+        r.m.position.set(r.x, 0.05, r.z); r.m.scale.setScalar(0.3 + k * 3.2); r.m.material.opacity = (1 - k) * 0.45;
+      }
+    };
 
     // ---------- İtilebilen küpler ----------
     const toys = [];
     const toyGeo = new THREE.BoxGeometry(1, 1, 1);
-    const toyMats = [mat(0xf5f5f7, { roughness: 0.3 }), mat(0x86868b, { roughness: 0.4 }), mat(0x2c2c2e, { roughness: 0.4 })];
+    const toyMats = [0xe74c3c, 0xf1c40f, 0x3498db, 0xffffff].map((c) => mat(c, { roughness: 0.35 }));
     const addToy = (x, z, y = 0.5) => {
-      const m = new THREE.Mesh(toyGeo, toyMats[toys.length % 3]);
+      const m = new THREE.Mesh(toyGeo, toyMats[toys.length % 4]);
       m.castShadow = m.receiveShadow = true; m.position.set(x, y, z);
       scene.add(m); toys.push({ m, vx: 0, vz: 0, vy: 0, sx: 0, sz: 0 });
     };
@@ -369,7 +509,7 @@
     // ---------- Veri kristalleri (toplanabilir) ----------
     const gems = [];
     const gemGeo = new THREE.OctahedronGeometry(0.7);
-    const gemMat = mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.3 });
+    const gemMat = mat(0x8ff7ff, { emissive: 0x2fd8ff, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.3 });
     const addGem = (x, z, y = 1.3) => {
       const m = new THREE.Mesh(gemGeo, gemMat); m.castShadow = true; m.position.set(x, y, z);
       scene.add(m); gems.push({ m, y, x, z, got: false });
@@ -522,30 +662,36 @@
     };
     $("sndBtn").addEventListener("click", () => setSound(!soundOn));
 
-    // ---------- Gündüz / gece ----------
+    // ---------- Işık modları: gündüz / gün batımı / gece ----------
     const THEMES = {
-      night: { bg: 0x060607, fog: [45, 170], ground: 0x0c0c0e, grid: [0x242427, 0x161618], road: 0x18181a, dash: 0x8a8a8f,
-        ring: 0xf5f5f7, text: ["#f5f5f7", "#86868b"], tree: 0x3b3b3f, ramp: 0x3a3a3d, hemi: 1.1, sun: 2.2, head: 80, gem: 0.55, dust: 0x9a9aa0 },
-      day: { bg: 0xe8e9ed, fog: [70, 230], ground: 0xd9dadf, grid: [0xc3c4ca, 0xcfd0d5], road: 0xbabbc1, dash: 0xffffff,
-        ring: 0x1d1d1f, text: ["#1d1d1f", "#6e6e73"], tree: 0x8e8e93, ramp: 0xf5f5f7, hemi: 1.7, sun: 3.2, head: 0, gem: 0.15, dust: 0xffffff },
+      day: { label: "Gündüz", sky: ["#2f7fd6", "#a9d4f5", "#dcecf7"], stars: false, fog: [0xd2e6f4, 90, 300], grass: 0x6fae4b, road: 0x5a5d62, dash: 0xffffff, edge: 0xffffff,
+        ring: 0xffffff, text: ["#ffffff", "#f4f4f4"], hemi: [0xcfe8ff, 0x5d7f3a, 1.3], sun: [0xfff3df, 3.0], sunOff: [40, 70, 25], head: 0, gem: 0.35, dust: 0xd8c9a8, water: 0x3aa0e8, clouds: 0xffffff, ramp: 0xcfd2d6 },
+      sunset: { label: "Gün batımı", sky: ["#27375e", "#ff8a5c", "#ffc48a"], stars: false, fog: [0xf2a77f, 70, 260], grass: 0x5e9440, road: 0x4d4b4e, dash: 0xfff2dc, edge: 0xfff2dc,
+        ring: 0xfff2dc, text: ["#fff4e6", "#ffe1c4"], hemi: [0xffc49a, 0x4a5a3a, 1.0], sun: [0xffa260, 2.8], sunOff: [80, 22, 50], head: 30, gem: 0.5, dust: 0xe3b890, water: 0x9fb6e8, clouds: 0xffc9b0, ramp: 0xd9b8a0 },
+      night: { label: "Gece", sky: ["#02040c", "#0c1630", "#14203d"], stars: true, fog: [0x0e1528, 45, 190], grass: 0x3a5e36, road: 0x33353c, dash: 0xc8c8d0, edge: 0xc8c8d0,
+        ring: 0xf5f5f7, text: ["#e8ecff", "#9aa3c0"], hemi: [0x7488c8, 0x1a2a18, 0.95], sun: [0xaabfff, 1.5], sunOff: [-30, 60, 30], head: 90, gem: 0.9, dust: 0x9a9aa0, water: 0x26487a, clouds: 0x3a4466, ramp: 0x6a6e78 },
     };
-    let theme = "night";
+    const ORDER = ["day", "sunset", "night"];
+    let theme = "day", sunOff = THEMES.day.sunOff;
     const applyTheme = (name) => {
       theme = name; const T = THEMES[name];
-      scene.background.set(T.bg); scene.fog.color.set(T.bg); scene.fog.near = T.fog[0]; scene.fog.far = T.fog[1];
-      groundMat.color.set(T.ground); roadMat.color.set(T.road); dashMat.color.set(T.dash);
-      treeMat.color.set(T.tree); rampMat.color.set(T.ramp);
-      stations.forEach((s) => s.ring.material.color.set(T.ring));
-      if (grid) scene.remove(grid);
-      grid = new THREE.GridHelper(500, 125, T.grid[0], T.grid[1]); grid.position.y = 0.01; scene.add(grid);
+      paintSky(T.sky); stars.visible = T.stars;
+      scene.background.set(T.fog[0]); scene.fog.color.set(T.fog[0]); scene.fog.near = T.fog[1]; scene.fog.far = T.fog[2];
+      groundMat.color.set(T.grass); roadMat.color.set(T.road); dashMat.color.set(T.dash); edgeMat.color.set(T.edge); rampMat.color.set(T.ramp);
+      waterMat.color.set(T.water); cloudMat.color.set(T.clouds);
+      stations.forEach((st) => st.ring.material.color.set(T.ring));
       nameTex.image = nameCanvas(T.text[0], T.text[1]); nameTex.needsUpdate = true;
-      hemi.intensity = T.hemi; sun.intensity = T.sun; head.intensity = T.head;
+      hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2];
+      sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; sunOff = T.sunOff; head.intensity = T.head;
       gemMat.emissiveIntensity = T.gem;
       dust.forEach((d) => d.m.material.color.set(T.dust));
-      $("dayBtn").textContent = name === "night" ? "Gündüz" : "Gece";
+      flocks.forEach((f) => (f.g.visible = name !== "night"));
+      fireflies.visible = name === "night";
+      $("dayBtn").textContent = T.label;
     };
-    applyTheme("night");
-    $("dayBtn").addEventListener("click", () => applyTheme(theme === "night" ? "day" : "night"));
+    applyTheme("day");
+    const nextTheme = () => applyTheme(ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length]);
+    $("dayBtn").addEventListener("click", nextTheme);
 
     // ---------- Toast ----------
     let toastTimer = 0;
@@ -578,7 +724,7 @@
     addEventListener("keydown", (e) => {
       if (keyMap[e.code]) { keys[keyMap[e.code]] = 1; e.preventDefault(); start(); }
       if (e.code === "KeyR") reset();
-      if (e.code === "KeyN") applyTheme(theme === "night" ? "day" : "night");
+      if (e.code === "KeyN") nextTheme();
       if (e.code === "KeyM") setSound(!soundOn);
       if (e.code === "KeyC") nextCar();
     });
@@ -659,6 +805,28 @@
     };
 
     // ---------- Döngü ----------
+    // ---------- Serbest bakış: ekranı sürükleyerek kamerayı arabanın etrafında çevir ----------
+    let camYaw = 0, camPitch = 0, lookId = null, lookX = 0, lookY = 0, lookIdle = 9;
+    const cvs = $("c");
+    cvs.addEventListener("pointerdown", (e) => {
+      if (lookId !== null) return;
+      lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+      try { cvs.setPointerCapture(e.pointerId); } catch {}
+      cvs.classList.add("grabbing");
+    });
+    cvs.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== lookId) return;
+      let dx = e.clientX - lookX, dy = e.clientY - lookY;
+      lookX = e.clientX; lookY = e.clientY;
+      if (document.body.classList.contains("rot")) [dx, dy] = [dy, -dx]; // döndürülmüş telefon ekranı
+      camYaw -= dx * 0.008;
+      camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, -0.42, 0.75);
+      lookIdle = 0;
+    });
+    const endLook = (e) => { if (e.pointerId === lookId) { lookId = null; cvs.classList.remove("grabbing"); } };
+    cvs.addEventListener("pointerup", endLook);
+    cvs.addEventListener("pointercancel", endLook);
+
     const clock = new THREE.Clock();
     const camPos = new THREE.Vector3(0, 9, START_Z - 14), camLook = new THREE.Vector3();
     const ray = new THREE.Raycaster(), rayFrom = new THREE.Vector3(), rayDir = new THREE.Vector3();
@@ -807,8 +975,13 @@
       showCard(near);
 
       // --- kamera (panoların arkasına geçmez) ---
-      const back = 13 + Math.abs(st.speed) * 0.18;
-      camPos.set(st.x - fx * back, st.y + 7.5 + Math.abs(st.speed) * 0.08, st.z - fz * back);
+      // Bırakınca 1.5 sn sonra kamera yavaşça arabanın arkasına döner
+      lookIdle += dt;
+      camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
+      if (lookId === null && lookIdle > 1.5) { const k = Math.exp(-2.5 * dt); camYaw *= k; camPitch *= k; }
+      const back = 13 + Math.abs(st.speed) * 0.18, lth = st.th + camYaw, lx = Math.sin(lth), lz = Math.cos(lth);
+      const el = THREE.MathUtils.clamp(0.52 + camPitch, 0.1, 1.3), dist = Math.hypot(back, 7.5);
+      camPos.set(st.x - lx * Math.cos(el) * dist, st.y + Math.sin(el) * dist + Math.abs(st.speed) * 0.08, st.z - lz * Math.cos(el) * dist);
       rayFrom.set(st.x, st.y + 1.6, st.z);
       rayDir.subVectors(camPos, rayFrom);
       const full = rayDir.length(); rayDir.normalize();
@@ -817,12 +990,15 @@
       if (hit) camPos.copy(rayFrom).addScaledVector(rayDir, Math.max(3, hit.distance - 0.8));
       camera.position.lerp(camPos, 1 - Math.exp(-(hit ? 10 : 4) * dt));
       if (shake > 0) { camera.position.x += rand(-1, 1) * shake; camera.position.y += rand(-1, 1) * shake; shake = Math.max(0, shake - dt * 1.6); }
-      camLook.set(st.x + fx * 4, st.y + 1.2, st.z + fz * 4);
+      camLook.set(st.x + lx * 4, st.y + 1.2, st.z + lz * 4);
       camera.lookAt(camLook);
       const fovTarget = baseFov + (boosting ? 10 : 0) + Math.abs(st.speed) * 0.12;
       if (Math.abs(camera.fov - fovTarget) > 0.05) { camera.fov += (fovTarget - camera.fov) * Math.min(1, 3 * dt); camera.updateProjectionMatrix(); }
 
-      sun.position.set(st.x + 30, 55, st.z + 20);
+      sun.position.set(st.x + sunOff[0], sunOff[1], st.z + sunOff[2]);
+      sky.position.copy(camera.position);
+      clouds.rotation.y += dt * 0.004;
+      animateLife(t, dt);
       sun.target.position.set(st.x, 0, st.z);
 
       // --- motor sesi ---
