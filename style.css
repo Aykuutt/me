@@ -99,7 +99,7 @@ main, .footer { position: relative; z-index: 1; }
   overflow: hidden;
 }
 .hero-avatar span { background: linear-gradient(180deg, var(--text), var(--muted)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.hero-avatar img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 
 /* Buttons */
 .btn {

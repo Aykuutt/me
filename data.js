@@ -7,7 +7,7 @@ const PORTFOLIO = {
   title: "Data Science Student / Developer",
   roles: ["Web & Uygulama Geliştirici", "Veri Analisti", "Görüntü İşleme", "Data Science Student"],
   location: "Türkiye",
-  photo: "", // profil fotoğrafı, örn: "profil.jpg" — boş bırakırsan baş harfler görünür
+  photo: "img/avatar.png", // profil fotoğrafı, örn: "profil.jpg" — boş bırakırsan baş harfler görünür
   // Girişten sonraki parallax bant (siyah-beyaz fotoğraf + büyük yazı) — istemezsen image'ı boş bırak
   band: { image: "aykut123.png", text: "Veri, kod ve 42." },
 
