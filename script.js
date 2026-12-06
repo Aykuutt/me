@@ -48,7 +48,8 @@
       <h3>${esc(e.role)} <small>· ${esc(e.place)}</small></h3><p>${esc(e.text)}</p></li>`).join("");
 
   $("projectsGrid").innerHTML = P.projects
-    .map((p) => `<article class="project reveal">
+    .map((p) => `<article class="project reveal${p.image ? " has-img" : ""}">
+      ${p.image ? `<a class="project-img" href="${esc(p.demo || p.repo || p.image)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : ""}
       <div class="project-top"><span class="folder">❮/❯</span><div class="project-links">
         ${p.repo ? `<a href="${esc(p.repo)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} kaynak kodu">${ICONS.github}</a>` : ""}
         ${p.demo ? `<a href="${esc(p.demo)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} canlı demo">${ICONS.external}</a>` : ""}

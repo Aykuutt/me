@@ -19,6 +19,7 @@ const PORTFOLIO = {
 
   // Hakkımda bölümündeki kısa bilgi kartları
   stats: [
+    { value: "Topluluk", label: "Türkiye Veri Topluluğu · Burdur MAKÜ Elçisi" },
     { value: "Eğitim", label: "Veri Bilimi ve Analitiği (Lisans) & 42 Turkey Cursus" },
     { value: "Odak", label: "Veri Bilimi · Makine Öğrenmesi · Web Tasarımı · Algoritma" },
     { value: "Konum", label: "Türkiye" },
@@ -28,10 +29,17 @@ const PORTFOLIO = {
     { name: "Diller", items: ["Python", "C", "SQL", "JavaScript"] },
     { name: "Veri & ML", items: ["Pandas", "NumPy", "Scikit-learn", "Matplotlib"] },
     { name: "Araçlar & Framework", items: ["Streamlit", "Jupyter", "Git", "Docker"] },
-    { name: "Diğer", items: ["Algoritma Tasarımı", "Veri Görselleştirme", "REST API"] },
+    { name: "Web & Uygulama Geliştirme", items: ["Web Tasarımı", "Web Uygulamaları", "Uygulama Geliştirme", "React", "Vite", "Tailwind CSS"] },
+    { name: "Diğer", items: ["Algoritma Tasarımı", "Veri Görselleştirme", "REST API", "Yapay Zeka Entegrasyonu"] },
   ],
 
   experience: [
+    {
+      period: "Devam ediyor",
+      role: "Burdur MAKÜ Elçisi",
+      place: "Türkiye Veri Topluluğu",
+      text: "Burdur Mehmet Akif Ersoy Üniversitesi'nde Türkiye Veri Topluluğu'nu temsil ediyor, veri bilimi etkinlikleri ve topluluk çalışmaları yürütüyorum.",
+    },
     {
       period: "Devam ediyor",
       role: "Lisans",
@@ -48,18 +56,44 @@ const PORTFOLIO = {
 
   projects: [
     {
-      name: "VeriAğı",
-      text: "Geliştiricilerin ve girişimcilerin fikir paylaşımında bulunmasını sağlayan, AI destekli proje üretim süreçlerini kolaylaştıran sosyal platform. Fikri olanlar olmayanlara aktararak yepyeni projelerin çıkmasını sağlıyor.",
-      tags: ["Python", "Streamlit", "Pandas"],
-      repo: "",
-      demo: "https://veriagiapp.com",
+      name: "SwipeVocab",
+      image: "img/swipevocab.png",
+      text: "Türkçe konuşanlar için oyunlaştırılmış kelime ve konuşma pratiği uygulaması: İngilizce, Almanca, İspanyolca ve Fransızca. Kaydırarak kelime öğrenme, mini oyunlar ve kendi köyünü kurduğun bir ödül sistemi.",
+      tags: ["React", "Vite", "Supabase", "LiveKit"],
+      repo: "https://github.com/Aykuutt/swipevocab",
+      demo: "https://swipevocab.netlify.app",
+    },
+    {
+      name: "Kök Avı",
+      image: "img/kokavi.jpg",
+      text: "Vakıf eserlerini çocuklara günlük mikro derslerle öğreten PWA. Takım TRİA olarak KÖK & KOD Hackathon'u (Vakıf Katılım × 42 Türkiye) için geliştirdik.",
+      tags: ["TypeScript", "React", "PWA", "Hackathon"],
+      repo: "https://github.com/Aykuutt/KOKAVI",
+      demo: "https://kokavi.vercel.app",
+    },
+    {
+      name: "BugPing",
+      image: "img/bugping.png",
+      text: "🏆 Pamukkale Hackathon 2026 · En İyi Yapay Zeka Entegrasyonu ödülü. Kod bozulduğunda testleri bozan commit'i bulup ekibin grubuna tek mesajla kimin bozduğunu, nedenini ve nasıl düzeleceğini bildiren araç.",
+      tags: ["JavaScript", "Git", "Claude AI", "Hackathon"],
+      repo: "https://github.com/Aykuutt/bugping",
+      demo: "",
     },
     {
       name: "SentiMap",
-      text: "Arkadaşlarımızla tasarladığımız, şirketlerin rakipleri arasında kaçıncı sırada olduğunu, neyi doğru yaptığını ve neleri geliştirmesi gerektiğini gösteren veri analizi platformu.",
-      tags: ["Python", "Docker", "Google Cloud Run", "Data Viz"],
+      image: "", // görseli ekleyince: "img/sentimap.png"
+      text: "Kafe ve restoranlar için müşteri yorumu yönetimi: yorumları okur, neyin sevildiğini ve neyin aksadığını sade bir dille söyler, yanıt taslağı hazırlar ve haftalık aksiyona çevirir. Gezginler için gezi planlayıcı da içerir.",
+      tags: ["React", "Python (Flask)", "Google Gemini", "Data Viz"],
       repo: "https://github.com/Aykuutt/SentiMap",
-      demo: "https://sentimap-app-294778980873.europe-west1.run.app/",
+      demo: "",
+    },
+    {
+      name: "FCB SeatPulse AI",
+      image: "", // görseli ekleyince: "img/seatpulse.png"
+      text: "FC Bayern Fan AI-DEATION (Ticketing) için Allianz Arena'da maça gelmeyecek taraftarları önceden tahmin edip koltuğu yeniden satışa çıkaran prototip. XGBoost risk skoru, SHAP açıklaması ve Gemini ile kişiye özel bildirim.",
+      tags: ["Python", "XGBoost", "TypeScript", "Gemini"],
+      repo: "", // repo gizli olduğu için link yok
+      demo: "",
     },
     {
       name: "push_swap",
