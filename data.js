@@ -135,7 +135,7 @@ const PORTFOLIO = {
   ],
 
   contact: {
-    email: "destek@veriagiapp.com",
+    email: "zekiakut16@gmail.com",
     github: "https://github.com/Aykuutt",
     linkedin: "https://www.linkedin.com/in/aykut-%C3%A7ak%C4%B1c%C4%B1-8519b7384/",
     // İletişim formu için ücretsiz https://formspree.io adresi alıp buraya yaz.
