@@ -102,7 +102,7 @@ const PORTFOLIO = {
     },
     {
       name: "FCB SeatPulse AI",
-      image: "", // görseli ekleyince: "img/seatpulse.png"
+      image: "img/seatpulse.png",
       text: "FC Bayern Fan AI-DEATION (Ticketing) için Allianz Arena'da maça gelmeyecek taraftarları önceden tahmin edip koltuğu yeniden satışa çıkaran prototip. XGBoost risk skoru, SHAP açıklaması ve Gemini ile kişiye özel bildirim.",
       tags: ["Python", "XGBoost", "TypeScript", "Gemini"],
       repo: "", // repo gizli olduğu için link yok
