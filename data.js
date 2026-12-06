@@ -21,7 +21,7 @@ const PORTFOLIO = {
 
   about: [
     // İlk paragraf, kaydırdıkça kelime kelime aydınlanan büyük yazı
-    "Web tasarımından uygulama geliştirmeye, veri analizinden görüntü işlemeye; fikirleri gerçek insanların kullandığı ürünlere dönüştürüyorum.",
+    "Veri, yazılım ve tasarımın kesiştiği yerde çalışan bir geliştiriciyim. Sayılarla konuşmayı, temiz kod yazmayı ve öğrendiklerimi projelere dönüştürmeyi seviyorum.",
     "Veri Bilimi ve Analitiği eğitimimi sürdürürken bir yandan da kendi ürünlerimi geliştiriyorum. Kullanması keyifli web siteleri ve uygulamalar tasarlamak, ham veriden anlamlı içgörüler çıkarmak ve görüntülerden bilgi üreten sistemler kurmak en sevdiğim işler.",
     "Şu sıralar üzerinde çalıştığım birkaç proje var: dil öğrenme uygulamam Kelimanya'yı büyütürken yapay zekâ destekli araçlar ve görüntü işleme üzerine yeni fikirler deniyorum. Hackathon'larda takımla sıfırdan ürün çıkarmak ve yaptıklarımı gerçek kullanıcılarla buluşturmak beni en çok heyecanlandıran şey.",
   ],
@@ -65,7 +65,7 @@ const PORTFOLIO = {
 
   projects: [
     {
-      name: "SwipeVocab",
+      name: "Kelimanya",
       image: "img/swipevocab.png",
       text: "Türkçe konuşanlar için oyunlaştırılmış kelime ve konuşma pratiği uygulaması: İngilizce, Almanca, İspanyolca ve Fransızca. Kaydırarak kelime öğrenme, mini oyunlar ve kendi köyünü kurduğun bir ödül sistemi.",
       tags: ["React", "Vite", "Supabase", "LiveKit"],
