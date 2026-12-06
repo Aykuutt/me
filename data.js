@@ -8,7 +8,15 @@ const PORTFOLIO = {
   roles: ["Data Science Student", "Developer", "42 Turkey Cursus Student", "ML & Veri Görselleştirme"],
   location: "Türkiye",
   photo: "", // profil fotoğrafı, örn: "profil.jpg" — boş bırakırsan baş harfler görünür
-  heroBg: "aykut123.png", // giriş bölümünün soluk arka plan görseli — istemezsen boş bırak
+  // Girişten sonraki parallax bant (siyah-beyaz fotoğraf + büyük yazı) — istemezsen image'ı boş bırak
+  band: { image: "aykut123.png", text: "Veri, kod ve 42." },
+
+  // Hakkımda bölümünde sayarak artan sayılar
+  counters: [
+    { value: 9, label: "Proje" },
+    { value: 3, label: "Hackathon" },
+    { value: 1, label: "Hackathon Ödülü" },
+  ],
   cv: "", // örn: "cv.pdf" — boş bırakırsan CV butonu gizlenir
 
   about: [

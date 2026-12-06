@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portfolyo</title>
   <meta name="description" content="Kişisel portfolyo — hakkımda, yetenekler, deneyim ve projeler." />
+  <meta name="theme-color" content="#000000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="scroll-progress" id="progress" aria-hidden="true"></div>
+  <div class="cursor-glow" id="glow" aria-hidden="true"></div>
+
   <header class="nav" id="nav">
     <div class="container nav-inner">
       <a href="#home" class="logo" id="logo"></a>
@@ -32,14 +36,14 @@
     <section class="hero" id="home">
       <div class="container hero-inner">
         <div class="hero-text">
-          <p class="hero-hello mono">Merhaba, ben</p>
+          <p class="hero-hello">Merhaba, ben</p>
           <h1 id="heroName"></h1>
           <p class="hero-role"><span id="typed"></span><span class="caret">|</span></p>
           <p class="hero-loc" id="heroLoc"></p>
           <div class="hero-actions">
-            <a href="#projects" class="btn btn-primary">Projelerim</a>
-            <a href="#contact" class="btn btn-ghost">İletişime Geç</a>
-            <a href="#" class="btn btn-ghost" id="cvBtn" download hidden>CV İndir</a>
+            <a href="#projects" class="btn btn-primary magnet">Projelerim</a>
+            <a href="#contact" class="btn btn-ghost magnet">İletişime Geç</a>
+            <a href="#" class="btn btn-ghost magnet" id="cvBtn" download hidden>CV İndir</a>
           </div>
           <div class="socials" id="heroSocials"></div>
         </div>
@@ -47,40 +51,50 @@
       </div>
     </section>
 
+    <section class="band" id="band" hidden>
+      <div class="band-bg" id="bandBg"></div>
+      <h2 class="band-text" id="bandText"></h2>
+    </section>
+
     <section class="section" id="about">
       <div class="container">
-        <h2 class="section-title"><span class="mono">01.</span> Hakkımda</h2>
+        <h2 class="section-title">Hakkımda</h2>
+        <p class="statement" id="statement"></p>
         <div class="about-grid">
           <div class="about-text" id="aboutText"></div>
           <div class="stats" id="stats"></div>
         </div>
+        <div class="counters" id="counters"></div>
       </div>
     </section>
 
     <section class="section alt" id="skills">
       <div class="container">
-        <h2 class="section-title"><span class="mono">02.</span> Yetenekler</h2>
+        <h2 class="section-title">Yetenekler</h2>
         <div class="skills-grid" id="skillsList"></div>
       </div>
     </section>
 
     <section class="section" id="experience">
       <div class="container">
-        <h2 class="section-title"><span class="mono">03.</span> Deneyim & Eğitim</h2>
+        <h2 class="section-title">Deneyim & Eğitim</h2>
         <ol class="timeline" id="timeline"></ol>
       </div>
     </section>
 
-    <section class="section alt" id="projects">
-      <div class="container">
-        <h2 class="section-title"><span class="mono">04.</span> Projeler</h2>
+    <section class="section alt projects" id="projects">
+      <div class="container projects-head">
+        <h2 class="section-title">Projeler</h2>
+        <p class="projects-hint">Kaydırmaya devam et →</p>
+      </div>
+      <div class="projects-viewport">
         <div class="projects-grid" id="projectsGrid"></div>
       </div>
     </section>
 
     <section class="section" id="contact">
       <div class="container contact-inner">
-        <h2 class="section-title"><span class="mono">05.</span> İletişim</h2>
+        <h2 class="section-title">İletişim</h2>
         <p class="contact-lead">Bir proje, iş fırsatı ya da sadece merhaba demek için yazabilirsin.</p>
         <form class="contact-form" id="contactForm">
           <div class="row">
@@ -89,7 +103,7 @@
           </div>
           <label>Konu<input name="subject" required /></label>
           <label>Mesaj<textarea name="message" rows="5" required></textarea></label>
-          <button class="btn btn-primary" type="submit">Gönder</button>
+          <button class="btn btn-primary magnet" type="submit">Gönder</button>
           <p class="form-status" id="formStatus" role="status"></p>
         </form>
         <div class="socials center" id="contactSocials"></div>
@@ -102,6 +116,9 @@
   </footer>
 
   <script src="data.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

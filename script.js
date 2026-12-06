@@ -15,16 +15,24 @@
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>',
   };
 
-  const initials = P.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const initials = P.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toLocaleUpperCase("tr");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hasGsap = typeof gsap !== "undefined" && typeof ScrollTrigger !== "undefined";
+  const animate = hasGsap && !reduce;
 
-  // --- Render ---
+  // ---------- Render ----------
   document.title = `${P.name} — ${P.title}`;
   $("logo").innerHTML = `${esc(P.name.split(" ")[0])}<span>.</span>`;
   $("heroName").textContent = P.name;
-  $("heroLoc").textContent = P.location ? `📍 ${P.location}` : "";
-  $("avatar").innerHTML = P.photo ? `<img src="${esc(P.photo)}" alt="${esc(P.name)}">` : esc(initials);
-  if (P.heroBg) document.querySelector(".hero").style.setProperty("--hero-bg", `url("${encodeURI(P.heroBg)}")`);
+  $("heroLoc").textContent = P.location || "";
+  $("avatar").innerHTML = P.photo ? `<img src="${esc(P.photo)}" alt="${esc(P.name)}">` : `<span>${esc(initials)}</span>`;
   if (P.cv) { $("cvBtn").href = P.cv; $("cvBtn").hidden = false; }
+
+  if (P.band && P.band.image) {
+    $("band").hidden = false;
+    $("bandBg").style.backgroundImage = `url("${encodeURI(P.band.image)}")`;
+    $("bandText").textContent = P.band.text || "";
+  }
 
   const c = P.contact || {};
   const socials = [
@@ -35,9 +43,13 @@
   $("heroSocials").innerHTML = socials;
   $("contactSocials").innerHTML = socials;
 
-  $("aboutText").innerHTML = P.about.map((p) => `<p class="reveal">${esc(p)}</p>`).join("");
+  const [first, ...restAbout] = P.about;
+  $("statement").innerHTML = first.split(" ").map((w) => `<span class="w">${esc(w)}</span>`).join(" ");
+  $("aboutText").innerHTML = restAbout.map((p) => `<p class="reveal">${esc(p)}</p>`).join("");
   $("stats").innerHTML = P.stats
     .map((s) => `<div class="stat reveal"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join("");
+  $("counters").innerHTML = (P.counters || [])
+    .map((k) => `<div class="counter reveal"><b data-to="${Number(k.value)}">${Number(k.value)}</b><span>${esc(k.label)}</span></div>`).join("");
 
   $("skillsList").innerHTML = (P.skillGroups || [])
     .map((g) => `<div class="skill-group reveal"><h3>${esc(g.name)}</h3>
@@ -48,7 +60,7 @@
       <h3>${esc(e.role)} <small>· ${esc(e.place)}</small></h3><p>${esc(e.text)}</p></li>`).join("");
 
   $("projectsGrid").innerHTML = P.projects
-    .map((p) => `<article class="project reveal${p.image ? " has-img" : ""}">
+    .map((p) => `<article class="project${p.image ? " has-img" : ""}">
       ${p.image ? `<a class="project-img" href="${esc(p.demo || p.repo || p.image)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : ""}
       <div class="project-top"><span class="folder">❮/❯</span><div class="project-links">
         ${p.repo ? `<a href="${esc(p.repo)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} kaynak kodu">${ICONS.github}</a>` : ""}
@@ -60,10 +72,9 @@
 
   $("footerText").textContent = `© ${new Date().getFullYear()} ${P.name}. Tüm hakları saklıdır.`;
 
-  // --- Typing effect ---
+  // ---------- Typing effect ----------
   const roles = P.roles && P.roles.length ? P.roles : [P.title];
   const typed = $("typed");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) typed.textContent = roles[0];
   else {
     let r = 0, i = 0, del = false;
@@ -76,10 +87,10 @@
       else if (del && i === 0) { del = false; r = (r + 1) % roles.length; wait = 300; }
       setTimeout(tick, wait);
     };
-    tick();
+    setTimeout(tick, animate ? 1200 : 0);
   }
 
-  // --- Theme ---
+  // ---------- Theme ----------
   const root = document.documentElement;
   const saved = localStorage.getItem("theme");
   if (saved) root.dataset.theme = saved;
@@ -88,21 +99,21 @@
     localStorage.setItem("theme", root.dataset.theme);
   });
 
-  // --- Nav ---
+  // ---------- Nav ----------
   const nav = $("nav"), toggle = $("navToggle"), links = $("navLinks");
   const setOpen = (o) => { links.classList.toggle("open", o); toggle.classList.toggle("open", o); toggle.setAttribute("aria-expanded", o); };
   toggle.addEventListener("click", () => setOpen(!links.classList.contains("open")));
   links.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
   addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 10), { passive: true });
 
-  // --- Reveal + skill bars + active link ---
+  // ---------- Reveal + active link ----------
   const io = new IntersectionObserver((entries) => {
     entries.forEach((en) => {
       if (!en.isIntersecting) return;
       en.target.classList.add("visible");
       io.unobserve(en.target);
     });
-  }, { threshold: 0.15 });
+  }, { threshold: 0.12 });
   document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
 
   const navMap = new Map([...links.querySelectorAll("a")].map((a) => [a.getAttribute("href").slice(1), a]));
@@ -115,7 +126,7 @@
   }, { rootMargin: "-45% 0px -50% 0px" });
   document.querySelectorAll("main section[id]").forEach((s) => secIo.observe(s));
 
-  // --- Contact form ---
+  // ---------- Contact form ----------
   $("contactForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = e.target, status = $("formStatus");
@@ -136,4 +147,94 @@
       status.textContent = "E-posta uygulaman açılıyor…";
     }
   });
+
+  if (!animate) return; // GSAP yüklenemediyse ya da hareket azaltma açıksa site sade haliyle çalışır
+
+  // =================== EFEKTLER ===================
+  gsap.registerPlugin(ScrollTrigger);
+
+  // 0 · Akıcı kaydırma (Lenis)
+  let lenis = null;
+  if (typeof Lenis !== "undefined") {
+    lenis = window.lenis = new Lenis({ lerp: 0.09 });
+    lenis.on("scroll", ScrollTrigger.update);
+    gsap.ticker.add((t) => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+    document.querySelectorAll('a[href^="#"]').forEach((a) => {
+      a.addEventListener("click", (e) => {
+        const id = a.getAttribute("href");
+        const target = id.length > 1 && document.querySelector(id);
+        if (!target && id !== "#home") return;
+        e.preventDefault();
+        lenis.scrollTo(target || 0, { offset: -56, duration: 1.4 });
+      });
+    });
+  }
+
+  // İlerleme çubuğu
+  gsap.to("#progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
+
+  // 1 · Harf harf gelen isim
+  const nameEl = $("heroName");
+  nameEl.setAttribute("aria-label", P.name);
+  nameEl.innerHTML = [...P.name].map((ch) => ch === " " ? " " : `<span class="ch" aria-hidden="true">${esc(ch)}</span>`).join("");
+  gsap.from("#heroName .ch", { yPercent: 110, rotate: 10, opacity: 0, duration: 0.9, ease: "back.out(1.6)", stagger: 0.045, delay: 0.15 });
+  gsap.from([".hero-hello", ".hero-role", ".hero-loc", ".hero-actions", "#heroSocials"], { y: 24, opacity: 0, duration: 0.8, stagger: 0.08, delay: 0.6, ease: "power3.out" });
+  gsap.from("#avatar", { scale: 0.85, opacity: 0, duration: 1.1, delay: 0.3, ease: "power3.out" });
+
+  // 2 · Parallax bant
+  if (!$("band").hidden) {
+    gsap.fromTo("#bandBg", { yPercent: -10 }, { yPercent: 10, ease: "none",
+      scrollTrigger: { trigger: "#band", start: "top bottom", end: "bottom top", scrub: true } });
+    gsap.from("#bandText", { scale: 0.85, opacity: 0, ease: "none",
+      scrollTrigger: { trigger: "#band", start: "top 70%", end: "center center", scrub: true } });
+  }
+
+  // 5 · Kaydırdıkça aydınlanan yazı
+  gsap.to("#statement .w", { opacity: 1, stagger: 0.1, ease: "none",
+    scrollTrigger: { trigger: "#statement", start: "top 80%", end: "bottom 45%", scrub: true } });
+
+  // 7 · Sayarak artan sayılar
+  document.querySelectorAll(".counter b").forEach((b) => {
+    const o = { v: 0 }, to = +b.dataset.to;
+    b.textContent = "0";
+    gsap.to(o, { v: to, duration: 1.8, ease: "power2.out", onUpdate: () => (b.textContent = Math.round(o.v)),
+      scrollTrigger: { trigger: b, start: "top 90%", toggleActions: "play none none none" } });
+  });
+
+  // 9 · Çizilen zaman çizelgesi
+  const tl = $("timeline");
+  gsap.fromTo(tl, { "--draw": 0 }, { "--draw": 1, ease: "none",
+    scrollTrigger: { trigger: tl, start: "top 75%", end: "bottom 55%", scrub: true } });
+
+  // 6 · Sabitlenip yana kayan projeler (sadece masaüstü)
+  const mm = gsap.matchMedia();
+  mm.add("(min-width: 900px) and (min-height: 620px)", () => {
+    const section = $("projects"), track = $("projectsGrid");
+    section.classList.add("is-horizontal");
+    const dist = () => Math.max(0, track.scrollWidth - innerWidth);
+    const tween = gsap.to(track, { x: () => -dist(), ease: "none",
+      scrollTrigger: { trigger: section, pin: true, scrub: 1, end: () => "+=" + dist(), invalidateOnRefresh: true } });
+    ScrollTrigger.refresh();
+    return () => { tween.scrollTrigger?.kill(); tween.kill(); gsap.set(track, { clearProps: "transform" }); section.classList.remove("is-horizontal"); };
+  });
+
+  // 8 · Mıknatıslı butonlar + fare ışığı (sadece fare olan cihazlarda)
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    const glowX = gsap.quickTo("#glow", "left", { duration: 0.6, ease: "power3.out" });
+    const glowY = gsap.quickTo("#glow", "top", { duration: 0.6, ease: "power3.out" });
+    const magnets = [...document.querySelectorAll(".magnet")];
+    addEventListener("mousemove", (e) => {
+      glowX(e.clientX); glowY(e.clientY);
+      magnets.forEach((m) => {
+        const r = m.getBoundingClientRect();
+        if (!r.width) return;
+        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+        const near = Math.hypot(dx, dy) < 110;
+        gsap.to(m, { x: near ? dx * 0.3 : 0, y: near ? dy * 0.3 : 0, duration: 0.4, ease: "power3.out" });
+      });
+    }, { passive: true });
+  }
+
+  addEventListener("load", () => ScrollTrigger.refresh());
 })();
