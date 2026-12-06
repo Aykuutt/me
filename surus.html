@@ -51,6 +51,9 @@
     .start h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -0.045em; line-height: 1.05; }
     .start p { color: var(--muted); margin: 0.8rem 0 1.4rem; line-height: 1.5; }
     .start .btn { font-size: 1rem; padding: 0.75rem 1.8rem; cursor: pointer; }
+    .car-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: -0.4rem 0 1.2rem; }
+    .car-pick .btn { font-size: 0.82rem; padding: 0.4rem 0.9rem; cursor: pointer; background: transparent; color: var(--text); font-family: inherit; }
+    .car-pick .btn.primary { background: var(--text); color: #000; }
     .start small { display: block; color: var(--muted); margin-top: 1.2rem; font-size: 0.8rem; }
 
     .touch { position: fixed; inset: auto 0 0 0; display: none; justify-content: space-between; padding: 0 16px 16px; z-index: 7; pointer-events: none; }
@@ -99,12 +102,13 @@
   <div class="hud glass">
     <b id="hudName"></b>
     <span class="found" id="found"></span>
+    <button id="carBtn" title="Araba değiştir (C)">Araba</button>
     <button id="sndBtn" title="Ses (M)">Ses: açık</button>
     <button id="dayBtn" title="Gündüz / gece (N)">Gündüz</button>
     <a href="index.html">← Klasik site</a>
   </div>
   <div class="speed glass"><b id="speed">0</b><span>km/s</span></div>
-  <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> gece/gündüz · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön</div>
+  <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> gece/gündüz · <kbd>C</kbd> araba · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön</div>
   <canvas id="map" width="320" height="320"></canvas>
   <div class="toast glass" id="toast"></div>
   <div class="rotate glass"><b>↻</b>Telefonu yan çevirirsen daha rahat sürersin.</div>
@@ -129,6 +133,7 @@
     <div class="box glass">
       <h1 id="startTitle"></h1>
       <p>Arabayla dünyayı gez. Yol kenarındaki panolar projelerim; önündeki halkaya girince detayları açılır. Parlayan veri kristallerini topla, rampadan uç, küpleri dağıt.</p>
+      <div class="car-pick" id="carPick"></div>
       <button class="btn primary" id="go">Sürmeye başla</button>
       <small>Klavye: W A S D veya ok tuşları · Telefonda ekrandaki butonlar</small>
     </div>
@@ -366,35 +371,70 @@
     car.rotation.order = "YXZ";
     const chassis = new THREE.Group();
     car.add(chassis);
-    const white = mat(0xf5f5f7, { roughness: 0.25, metalness: 0.2 });
+    const wheelGroup = new THREE.Group();
+    car.add(wheelGroup);
     const glass = mat(0x0a0a0c, { roughness: 0.1, metalness: 0.6 });
     const black = mat(0x111113, { roughness: 0.8 });
-    const body = box(1.9, 0.55, 3.9, white); body.position.y = 0.72; chassis.add(body);
-    const nose = box(1.8, 0.3, 0.9, white); nose.position.set(0, 0.55, 1.75); chassis.add(nose);
-    const cabin = box(1.55, 0.55, 1.9, glass); cabin.position.set(0, 1.25, -0.25); chassis.add(cabin);
-    const roof = box(1.45, 0.08, 1.6, white); roof.position.set(0, 1.55, -0.3); chassis.add(roof);
-    const spoiler = box(1.8, 0.08, 0.4, black); spoiler.position.set(0, 1.25, -1.85); chassis.add(spoiler);
-    [-0.6, 0.6].forEach((x) => { const s = box(0.08, 0.3, 0.1, black); s.position.set(x, 1.08, -1.85); chassis.add(s); });
+    const rim = mat(0xd1d1d6, { roughness: 0.3, metalness: 0.6 });
+    const paint = mat(0xf5f5f7, { roughness: 0.25, metalness: 0.2 });
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2d2d });
-    [-0.65, 0.65].forEach((x) => {
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.05), lightMat); h.position.set(x, 0.78, 1.96); chassis.add(h);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.05), tailMat); tl.position.set(x, 0.85, -1.96); chassis.add(tl);
-    });
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18);
-    wheelGeo.rotateZ(Math.PI / 2);
+    const M = { p: paint, g: glass, b: black };
+
+    // Her araba: parçalar [w,h,d, x,y,z, malzeme], farlar, tekerler ve sürüş ayarları
+    const CARS = [
+      { id: "spor", name: "Spor", color: 0xf5f5f7, max: 22, boost: 34, acc: 20, grip: 9, turn: 2.3,
+        parts: [[1.9,.55,3.9, 0,.72,0, "p"], [1.8,.3,.9, 0,.55,1.75, "p"], [1.55,.55,1.9, 0,1.25,-.25, "g"], [1.45,.08,1.6, 0,1.55,-.3, "p"],
+          [1.8,.08,.4, 0,1.25,-1.85, "b"], [.08,.3,.1, -.6,1.08,-1.85, "b"], [.08,.3,.1, .6,1.08,-1.85, "b"]],
+        lights: { x: .65, y: .78, z: 1.96, ty: .85, tz: -1.96 }, wheel: { r: .42, w: .34, x: .98, zf: 1.25, zr: -1.25 } },
+      { id: "arazi", name: "Arazi", color: 0x8a9a6e, max: 18, boost: 27, acc: 16, grip: 7, turn: 2.0,
+        parts: [[2.1,.9,4.2, 0,1.15,0, "p"], [1.95,.75,2.6, 0,1.95,-.35, "g"], [2.0,.1,2.45, 0,2.36,-.35, "p"], [1.6,.12,1.7, 0,2.48,-.35, "b"],
+          [2.2,.3,.3, 0,.8,2.15, "b"], [2.2,.3,.3, 0,.8,-2.15, "b"], [.25,.7,.7, 0,1.35,-2.3, "b"]],
+        lights: { x: .7, y: 1.25, z: 2.11, ty: 1.35, tz: -2.11 }, wheel: { r: .58, w: .44, x: 1.08, zf: 1.4, zr: -1.4 } },
+      { id: "formul", name: "Formül", color: 0xd70015, max: 27, boost: 40, acc: 27, grip: 12, turn: 2.6,
+        parts: [[.7,.35,4.4, 0,.5,.3, "p"], [1.6,.4,1.6, 0,.5,-.5, "p"], [.6,.3,.9, 0,.82,-.05, "g"], [.45,.6,1.0, 0,1.0,-.9, "p"],
+          [2.3,.08,.6, 0,.22,2.45, "b"], [1.9,.1,.6, 0,1.35,-2.1, "b"], [.08,.7,.3, -.5,1.0,-2.0, "b"], [.08,.7,.3, .5,1.0,-2.0, "b"]],
+        lights: { x: .2, y: .5, z: 2.51, ty: 1.2, tz: -2.41 }, wheel: { r: .45, w: .5, x: 1.05, zf: 1.55, zr: -1.4 } },
+      { id: "kamyonet", name: "Kamyonet", color: 0x8fb3d9, max: 19, boost: 29, acc: 17, grip: 8, turn: 2.1,
+        parts: [[2.0,.6,4.6, 0,.85,0, "p"], [1.9,.85,1.7, 0,1.57,.55, "g"], [1.95,.1,1.75, 0,2.04,.55, "p"],
+          [.1,.45,2.3, -.95,1.38,-1.2, "p"], [.1,.45,2.3, .95,1.38,-1.2, "p"], [2.0,.45,.1, 0,1.38,-2.3, "p"], [2.05,.3,.25, 0,.7,2.35, "b"]],
+        lights: { x: .7, y: 1.0, z: 2.31, ty: 1.15, tz: -2.31 }, wheel: { r: .5, w: .4, x: 1.05, zf: 1.55, zr: -1.5 } },
+    ];
+    let C = CARS[0];
     const wheels = [], frontPivots = [];
-    [[0.98, 1.25, true], [-0.98, 1.25, true], [0.98, -1.25, false], [-0.98, -1.25, false]].forEach(([x, z, front]) => {
-      const pivot = new THREE.Group(); pivot.position.set(x, 0.42, z);
-      const w = new THREE.Mesh(wheelGeo, black); w.castShadow = true;
-      w.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.18), white));
-      pivot.add(w); car.add(pivot);
-      wheels.push(w); if (front) frontPivots.push(pivot);
-    });
+    const buildCar = (def) => {
+      C = def;
+      [...chassis.children, ...wheelGroup.children].forEach((o) => o.traverse((m) => m.geometry && m.geometry.dispose()));
+      chassis.clear(); wheelGroup.clear(); wheels.length = 0; frontPivots.length = 0;
+      paint.color.set(def.color);
+      def.parts.forEach(([w, h, d, x, y, z, k]) => { const m = box(w, h, d, M[k]); m.position.set(x, y, z); chassis.add(m); });
+      const L = def.lights;
+      [-L.x, L.x].forEach((x) => {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), lightMat); h.position.set(x, L.y, L.z); chassis.add(h);
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.05), tailMat); t.position.set(x, L.ty, L.tz); chassis.add(t);
+      });
+      const W = def.wheel, geo = new THREE.CylinderGeometry(W.r, W.r, W.w, 18); geo.rotateZ(Math.PI / 2);
+      [[W.x, W.zf, true], [-W.x, W.zf, true], [W.x, W.zr, false], [-W.x, W.zr, false]].forEach(([x, z, front]) => {
+        const pivot = new THREE.Group(); pivot.position.set(x, W.r, z);
+        const w = new THREE.Mesh(geo, black); w.castShadow = true;
+        w.add(new THREE.Mesh(new THREE.BoxGeometry(W.w + 0.02, W.r * 0.45, W.r * 0.45), rim));
+        pivot.add(w); wheelGroup.add(pivot);
+        wheels.push(w); if (front) frontPivots.push(pivot);
+      });
+      try { localStorage.setItem("drive-car", def.id); } catch {}
+      document.querySelectorAll("[data-car]").forEach((b) => b.classList.toggle("primary", b.dataset.car === def.id));
+      const cb = document.getElementById("carBtn"); if (cb) cb.textContent = "Araba: " + def.name;
+    };
     const head = new THREE.SpotLight(0xffffff, 80, 50, 0.55, 0.6, 1.2);
     head.position.set(0, 1, 1.6); head.target.position.set(0, 0, 12);
     car.add(head, head.target);
     scene.add(car);
+    let saved = null; try { saved = localStorage.getItem("drive-car"); } catch {}
+    buildCar(CARS.find((c) => c.id === saved) || CARS[0]);
+    const nextCar = () => buildCar(CARS[(CARS.indexOf(C) + 1) % CARS.length]);
+    $("carPick").innerHTML = CARS.map((c) => `<button class="btn${c === C ? " primary" : ""}" data-car="${c.id}">${c.name}</button>`).join("");
+    document.querySelectorAll("[data-car]").forEach((b) => b.addEventListener("click", () => buildCar(CARS.find((c) => c.id === b.dataset.car))));
+    $("carBtn").addEventListener("click", nextCar);
 
     // ---------- Toz parçacıkları ----------
     const dust = [];
@@ -512,6 +552,7 @@
       if (e.code === "KeyR") reset();
       if (e.code === "KeyN") applyTheme(theme === "night" ? "day" : "night");
       if (e.code === "KeyM") setSound(!soundOn);
+      if (e.code === "KeyC") nextCar();
     });
     addEventListener("keyup", (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = 0; });
     addEventListener("blur", () => Object.keys(keys).forEach((k) => (keys[k] = 0)));
@@ -584,7 +625,7 @@
         if (t.seen || on) { mg.fillStyle = "#fff"; mg.fill(); } else { mg.strokeStyle = "#86868b"; mg.lineWidth = 3; mg.stroke(); }
       });
       const [cx, cy] = toMap(st.x, st.z);
-      mg.save(); mg.translate(cx, cy); mg.rotate(Math.PI - st.th);
+      mg.save(); mg.translate(cx, cy); mg.rotate(-st.th);
       mg.fillStyle = "#fff"; mg.beginPath(); mg.moveTo(0, -13); mg.lineTo(9, 10); mg.lineTo(0, 5); mg.lineTo(-9, 10); mg.closePath(); mg.fill();
       mg.restore();
     };
@@ -603,23 +644,23 @@
 
       // --- sürüş ---
       const boosting = keys.boost && keys.gas && !st.air;
-      const max = boosting ? 34 : 22;
+      const max = boosting ? C.boost : C.max;
       const throttle = st.air ? 0 : keys.gas - keys.back;
-      if (throttle > 0) st.speed += (st.speed < 0 ? 40 : boosting ? 30 : 20) * dt;
+      if (throttle > 0) st.speed += (st.speed < 0 ? 40 : boosting ? C.acc * 1.5 : C.acc) * dt;
       else if (throttle < 0) st.speed -= (st.speed > 0 ? 40 : 12) * dt;
       if (!st.air) st.speed *= Math.exp(-(throttle ? 0.35 : 1.4) * dt);
       if (keys.brake && !st.air) st.speed *= Math.exp(-2.2 * dt);
-      st.speed = THREE.MathUtils.clamp(st.speed, -9, 34);
+      st.speed = THREE.MathUtils.clamp(st.speed, -9, C.boost);
       if (st.speed > max) st.speed -= 12 * dt;
       if (!throttle && Math.abs(st.speed) < 0.05) st.speed = 0;
 
       const steerIn = keys.left - keys.right;
       st.steer += (steerIn - st.steer) * Math.min(1, 8 * dt);
       const sf = THREE.MathUtils.clamp(st.speed / 14, -1, 1);
-      st.th += st.steer * 2.3 * sf * dt * (keys.brake ? 1.5 : 1) * (st.air ? 0.3 : 1);
+      st.th += st.steer * C.turn * sf * dt * (keys.brake ? 1.5 : 1) * (st.air ? 0.3 : 1);
 
       const fx = Math.sin(st.th), fz = Math.cos(st.th);
-      const grip = st.air ? 0 : keys.brake ? 1.6 : 9;
+      const grip = st.air ? 0 : keys.brake ? 1.6 : C.grip;
       st.vx += (fx * st.speed - st.vx) * Math.min(1, grip * dt);
       st.vz += (fz * st.speed - st.vz) * Math.min(1, grip * dt);
       const px = st.x, pz = st.z;
@@ -663,7 +704,7 @@
       car.rotation.x += (pitchTarget - car.rotation.x) * Math.min(1, 10 * dt);
       chassis.rotation.z = -st.steer * Math.abs(sf) * 0.06;
       chassis.rotation.x = -(throttle * 0.02) * Math.sign(st.speed || 1);
-      wheels.forEach((w) => (w.rotation.x += (st.speed * dt) / 0.42));
+      wheels.forEach((w) => (w.rotation.x += (st.speed * dt) / C.wheel.r));
       frontPivots.forEach((p) => (p.rotation.y = st.steer * 0.45));
       car.updateMatrixWorld();
 
