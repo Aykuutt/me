@@ -5,7 +5,7 @@
 const PORTFOLIO = {
   name: "Aykut Çakıcı",
   title: "Data Science Student / Developer",
-  roles: ["Data Science Student", "Developer", "42 Turkey Cursus Student", "ML & Veri Görselleştirme"],
+  roles: ["Web & Uygulama Geliştirici", "Veri Analisti", "Görüntü İşleme", "Data Science Student"],
   location: "Türkiye",
   photo: "", // profil fotoğrafı, örn: "profil.jpg" — boş bırakırsan baş harfler görünür
   // Girişten sonraki parallax bant (siyah-beyaz fotoğraf + büyük yazı) — istemezsen image'ı boş bırak
@@ -20,22 +20,23 @@ const PORTFOLIO = {
   cv: "", // örn: "cv.pdf" — boş bırakırsan CV butonu gizlenir
 
   about: [
-    "Veri analizi, makine öğrenmesi ve algoritmik problem çözme üzerine çalışan bir yazılımcıyım. Sayılarla konuşmayı, temiz kod yazmayı ve öğrendiklerimi projelere dönüştürmeyi seviyorum.",
-    "Veri Bilimi ve Analitiği eğitimimi sürdürürken aynı zamanda akran tabanlı ve proje odaklı eğitimiyle bilinen 42'de ana eğitime (Cursus) devam ediyorum. Karmaşık verileri anlamlı içgörülere dönüştürmekten, yazılım mimarilerinden ve algoritmik problemleri verimli çözümlerle ele almaktan büyük keyif alıyorum.",
-    "Şu sıralar makine öğrenmesi modelleri, veri görselleştirme teknikleri ve C/Python ile temiz, sürdürülebilir kod yazımı üzerine odaklanıyorum.",
+    // İlk paragraf, kaydırdıkça kelime kelime aydınlanan büyük yazı
+    "Web tasarımından uygulama geliştirmeye, veri analizinden görüntü işlemeye; fikirleri gerçek insanların kullandığı ürünlere dönüştürüyorum.",
+    "Veri Bilimi ve Analitiği eğitimimi sürdürürken bir yandan da kendi ürünlerimi geliştiriyorum. Kullanması keyifli web siteleri ve uygulamalar tasarlamak, ham veriden anlamlı içgörüler çıkarmak ve görüntülerden bilgi üreten sistemler kurmak en sevdiğim işler.",
+    "Şu sıralar üzerinde çalıştığım birkaç proje var: dil öğrenme uygulamam Kelimanya'yı büyütürken yapay zekâ destekli araçlar ve görüntü işleme üzerine yeni fikirler deniyorum. Hackathon'larda takımla sıfırdan ürün çıkarmak ve yaptıklarımı gerçek kullanıcılarla buluşturmak beni en çok heyecanlandıran şey.",
   ],
 
   // Hakkımda bölümündeki kısa bilgi kartları
   stats: [
     { value: "Topluluk", label: "Türkiye Veri Topluluğu · Burdur MAKÜ Elçisi" },
     { value: "Eğitim", label: "Veri Bilimi ve Analitiği (Lisans) & 42 Turkey Cursus" },
-    { value: "Odak", label: "Veri Bilimi · Makine Öğrenmesi · Web Tasarımı · Algoritma" },
+    { value: "Odak", label: "Web Tasarımı · Uygulama Geliştirme · Veri Analizi · Görüntü İşleme" },
     { value: "Konum", label: "Türkiye" },
   ],
 
   skillGroups: [
     { name: "Diller", items: ["Python", "C", "SQL", "JavaScript"] },
-    { name: "Veri & ML", items: ["Pandas", "NumPy", "Scikit-learn", "Matplotlib"] },
+    { name: "Veri & ML", items: ["Veri Analizi", "Görüntü İşleme", "Pandas", "NumPy", "Scikit-learn", "Matplotlib"] },
     { name: "Araçlar & Framework", items: ["Streamlit", "Jupyter", "Git", "Docker"] },
     { name: "Web & Uygulama Geliştirme", items: ["Web Tasarımı", "Web Uygulamaları", "Uygulama Geliştirme", "React", "Vite", "Tailwind CSS"] },
     { name: "Diğer", items: ["Algoritma Tasarımı", "Veri Görselleştirme", "REST API", "Yapay Zeka Entegrasyonu"] },
@@ -69,7 +70,7 @@ const PORTFOLIO = {
       text: "Türkçe konuşanlar için oyunlaştırılmış kelime ve konuşma pratiği uygulaması: İngilizce, Almanca, İspanyolca ve Fransızca. Kaydırarak kelime öğrenme, mini oyunlar ve kendi köyünü kurduğun bir ödül sistemi.",
       tags: ["React", "Vite", "Supabase", "LiveKit"],
       repo: "https://github.com/Aykuutt/swipevocab",
-      demo: "https://swipevocab.netlify.app",
+      demo: "https://kelimanya.com.tr/",
     },
     {
       name: "Kök Avı",
