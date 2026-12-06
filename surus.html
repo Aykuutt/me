@@ -63,6 +63,34 @@
     body.is-touch .card img { display: none; }
     body.is-touch #map { width: 110px; height: 110px; }
     body.is-touch .hud { max-width: calc(100vw - 150px); font-size: 0.8rem; }
+
+    .rotate { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 1rem 1.3rem; text-align: center; display: none;
+      font-size: 0.9rem; line-height: 1.45; width: min(280px, calc(100vw - 48px)); pointer-events: none; }
+    .rotate b { display: block; font-size: 2rem; margin-bottom: 0.3rem; }
+    @media (orientation: portrait) { body.is-touch.driving .rotate { display: block; animation: fadeout 0.6s 4s forwards; } }
+    @keyframes fadeout { to { opacity: 0; } }
+
+    /* Telefon yatay: alçak ekran için sıkı yerleşim */
+    @media (orientation: landscape) and (max-height: 520px) {
+      body.is-touch .hud { top: 8px; left: 8px; padding: 0.35rem 0.6rem; gap: 0.35rem 0.6rem; font-size: 0.72rem; max-width: calc(100vw - 120px); border-radius: 14px; }
+      body.is-touch .hud b { display: none; }
+      body.is-touch #map { top: 8px; right: 8px; width: 88px; height: 88px; }
+      body.is-touch .toast { top: 52px; font-size: 0.85rem; padding: 0.5rem 1rem; }
+      body.is-touch .touch { padding: 0 10px 10px; }
+      body.is-touch .touch .grp { gap: 8px; }
+      body.is-touch .touch button { width: 60px; height: 60px; font-size: 1.25rem; }
+      body.is-touch .card { left: 50%; right: auto; bottom: 8px; width: min(340px, calc(100vw - 300px)); margin-left: calc(min(340px, calc(100vw - 300px)) / -2); border-radius: 16px; }
+      body.is-touch .card .cb { padding: 0.7rem 0.9rem 0.8rem; }
+      body.is-touch .card h2 { font-size: 1.1rem; margin: 0.05rem 0 0.25rem; }
+      body.is-touch .card p { font-size: 0.78rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      body.is-touch .card .tags { display: none; }
+      body.is-touch .card .links { margin-top: 0.6rem; gap: 0.4rem; }
+      body.is-touch .card .btn { padding: 0.4rem 0.85rem; font-size: 0.78rem; }
+      .start .box { padding: 1.2rem 1.6rem; }
+      .start h1 { font-size: 1.8rem; }
+      .start p { margin: 0.5rem 0 0.9rem; font-size: 0.85rem; }
+      .start small { margin-top: 0.7rem; }
+    }
   </style>
 </head>
 <body>
@@ -79,6 +107,7 @@
   <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> gece/gündüz · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön</div>
   <canvas id="map" width="320" height="320"></canvas>
   <div class="toast glass" id="toast"></div>
+  <div class="rotate glass"><b>↻</b>Telefonu yan çevirirsen daha rahat sürersin.</div>
 
   <div class="card glass" id="card">
     <img id="cardImg" alt="" hidden />
@@ -389,14 +418,26 @@
       if (audio) return;
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
-      const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 700;
+      const comp = ctx.createDynamicsCompressor(); comp.connect(master);
+      // Yumuşak doygunluk: tiz vızıltı yerine dolgun bir motor tınısı
+      const shaper = ctx.createWaveShaper(), curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 128 - 1) * 2.2);
+      shaper.curve = curve;
+      const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 300; filter.Q.value = 1.2;
+      // Pistonların "pıt pıt" vuruşu: sesi motor devriyle titreten LFO
+      const pulse = ctx.createGain(); pulse.gain.value = 0.6;
+      const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 18;
+      const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.4;
+      lfo.connect(lfoAmt).connect(pulse.gain); lfo.start();
       const eg = ctx.createGain(); eg.gain.value = 0;
-      const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 50;
-      const o2 = ctx.createOscillator(); o2.type = "square"; o2.frequency.value = 25;
-      const g2 = ctx.createGain(); g2.gain.value = 0.4;
-      o1.connect(filter); o2.connect(g2).connect(filter); filter.connect(eg).connect(master);
-      o1.start(); o2.start();
-      audio = { ctx, master, eg, o1, o2, filter };
+      const oscs = [["sawtooth", 1, 0.35, -7], ["sawtooth", 1, 0.35, 8], ["triangle", 0.5, 0.9, 0], ["sine", 2, 0.12, 0]].map(([type, mult, vol, det]) => {
+        const o = ctx.createOscillator(); o.type = type; o.detune.value = det;
+        const g = ctx.createGain(); g.gain.value = vol;
+        o.connect(g).connect(shaper); o.start();
+        return { o, mult };
+      });
+      shaper.connect(filter).connect(pulse).connect(eg).connect(comp);
+      audio = { ctx, master, eg, oscs, lfo, filter, gear: 0 };
     };
     const blip = (freq, dur = 0.12, type = "sine", vol = 0.18) => {
       if (!audio || !soundOn) return;
@@ -453,7 +494,17 @@
     const start = () => {
       if (started) return; started = true;
       $("start").classList.add("hide");
+      document.body.classList.add("driving");
       try { initAudio(); audio.ctx.resume(); } catch {}
+      // Telefonda tam ekran + yatay kilit (Android destekler; iOS'ta sessizce atlanır)
+      if (isTouch) {
+        const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+        try {
+          Promise.resolve(fs && fs.call(el, { navigationUI: "hide" }))
+            .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"))
+            .catch(() => {});
+        } catch {}
+      }
     };
     $("go").addEventListener("click", start);
     addEventListener("keydown", (e) => {
@@ -707,11 +758,18 @@
 
       // --- motor sesi ---
       if (audio) {
-        const sp = Math.abs(st.speed), now = audio.ctx.currentTime;
-        audio.o1.frequency.setTargetAtTime(45 + sp * 5 + (boosting ? 25 : 0), now, 0.08);
-        audio.o2.frequency.setTargetAtTime(22 + sp * 2.5, now, 0.08);
-        audio.filter.frequency.setTargetAtTime(500 + sp * 40, now, 0.1);
-        audio.eg.gain.setTargetAtTime(started ? 0.03 + Math.min(sp / 34, 1) * 0.05 + (throttle > 0 ? 0.02 : 0) : 0, now, 0.1);
+        // Vites mantığı: devir her viteste yükselip vites atınca düşer (siren gibi sürekli tizleşmez)
+        const sp = Math.abs(st.speed), now = audio.ctx.currentTime, G = [0, 7, 14, 21, 28, 36];
+        let gi = 0; while (gi < G.length - 2 && sp > G[gi + 1]) gi++;
+        let rpm = sp < 0.5 ? 0.12 : 0.22 + 0.78 * THREE.MathUtils.clamp((sp - G[gi]) / (G[gi + 1] - G[gi]), 0, 1);
+        if (st.air && keys.gas) rpm = 1;
+        audio.gear = gi;
+        const on = throttle > 0 || (st.air && keys.gas);
+        const f = 30 + rpm * 62 + (boosting ? 8 : 0);
+        audio.oscs.forEach(({ o, mult }) => o.frequency.setTargetAtTime(f * mult, now, 0.07));
+        audio.lfo.frequency.setTargetAtTime(f * 0.5, now, 0.07);
+        audio.filter.frequency.setTargetAtTime(220 + rpm * 650 + (on ? 350 : 0), now, 0.1);
+        audio.eg.gain.setTargetAtTime(started ? 0.05 + rpm * 0.05 + (on ? 0.04 : 0) : 0, now, 0.12);
       }
 
       $("speed").textContent = Math.round(Math.abs(st.speed) * 4.2);
