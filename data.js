@@ -21,7 +21,7 @@ const PORTFOLIO = {
 
   // Ziyaretçi sayacı: goatcounter.com'da açtığın hesabın kodu (örn. "aykut" → aykut.goatcounter.com).
   // Boş bırakırsan sayaç çalışmaz, sürüş modundaki skorbord "—" gösterir.
-  goatcounter: "",
+  goatcounter: "aykutcakici",
 
   about: [
     // İlk paragraf, kaydırdıkça kelime kelime aydınlanan büyük yazı
