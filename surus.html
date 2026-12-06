@@ -136,6 +136,7 @@
       <div class="car-pick" id="carPick"></div>
       <button class="btn primary" id="go">Sürmeye başla</button>
       <small>Klavye: W A S D veya ok tuşları · Telefonda ekrandaki butonlar</small>
+      <small>Motor sesi: <a href="https://opengameart.org/content/car-engine-loop-96khz-4s" target="_blank" rel="noopener">qubodup</a> (CC-BY 3.0) ve <a href="https://opengameart.org/content/racing-car-engine-sound-loops" target="_blank" rel="noopener">domasx2</a> (CC0)</small>
     </div>
   </div>
 
@@ -477,7 +478,22 @@
         return { o, mult };
       });
       shaper.connect(filter).connect(pulse).connect(eg).connect(comp);
-      audio = { ctx, master, eg, oscs, lfo, filter, gear: 0 };
+      audio = { ctx, master, eg, oscs, lfo, filter, gear: 0, layers: null };
+      // Gerçek motor kayıtları (CC0 + CC-BY, bkz. sounds/CREDITS.txt): alçak devir + yüksek devir katmanı
+      const sfilter = ctx.createBiquadFilter(); sfilter.type = "lowpass"; sfilter.frequency.value = 2000;
+      const sampleBus = ctx.createGain(); sampleBus.gain.value = 0;
+      sfilter.connect(sampleBus).connect(comp);
+      const load = (u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
+      Promise.all(["sounds/engine-low.wav", "sounds/engine-high.wav"].map(load)).then((bufs) => {
+        audio.layers = bufs.map((buf) => {
+          const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+          const g = ctx.createGain(); g.gain.value = 0;
+          s.connect(g).connect(sfilter); s.start();
+          return { s, g };
+        });
+        audio.sampleBus = sampleBus; audio.sfilter = sfilter;
+      }).catch(() => {});
     };
     const blip = (freq, dur = 0.12, type = "sine", vol = 0.18) => {
       if (!audio || !soundOn) return;
@@ -810,7 +826,18 @@
         audio.oscs.forEach(({ o, mult }) => o.frequency.setTargetAtTime(f * mult, now, 0.07));
         audio.lfo.frequency.setTargetAtTime(f * 0.5, now, 0.07);
         audio.filter.frequency.setTargetAtTime(220 + rpm * 650 + (on ? 350 : 0), now, 0.1);
-        audio.eg.gain.setTargetAtTime(started ? 0.05 + rpm * 0.05 + (on ? 0.04 : 0) : 0, now, 0.12);
+        if (audio.layers) {
+          const [lo, hi] = audio.layers, x = THREE.MathUtils.clamp((rpm - 0.3) / 0.5, 0, 1);
+          audio.eg.gain.setTargetAtTime(0, now, 0.1);
+          lo.s.playbackRate.setTargetAtTime(0.75 + rpm * 0.9, now, 0.06);
+          hi.s.playbackRate.setTargetAtTime(0.42 + rpm * 0.55 + (boosting ? 0.06 : 0), now, 0.06);
+          lo.g.gain.setTargetAtTime(Math.cos(x * Math.PI / 2), now, 0.08);
+          hi.g.gain.setTargetAtTime(Math.sin(x * Math.PI / 2) * 0.85, now, 0.08);
+          audio.sfilter.frequency.setTargetAtTime(on ? 7000 : 1600, now, 0.15);
+          audio.sampleBus.gain.setTargetAtTime(started ? 0.3 + rpm * 0.2 + (on ? 0.15 : 0) : 0, now, 0.12);
+        } else {
+          audio.eg.gain.setTargetAtTime(started ? 0.05 + rpm * 0.05 + (on ? 0.04 : 0) : 0, now, 0.12);
+        }
       }
 
       $("speed").textContent = Math.round(Math.abs(st.speed) * 4.2);

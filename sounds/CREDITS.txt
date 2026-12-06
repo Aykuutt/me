@@ -1,0 +1,11 @@
+Sürüş modu motor sesleri (mono 22 kHz'e dönüştürüldü)
+
+engine-low.wav
+  "racing car engine sound loops" (loop_0.wav) — domasx2
+  https://opengameart.org/content/racing-car-engine-sound-loops
+  Lisans: CC0 (kamu malı)
+
+engine-high.wav
+  "Car Engine Loop 96kHz, 4s" (engine-loop-1-normalized.wav) — qubodup
+  https://opengameart.org/content/car-engine-loop-96khz-4s
+  Lisans: CC-BY 3.0 — https://creativecommons.org/licenses/by/3.0/
