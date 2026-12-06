@@ -195,6 +195,25 @@ main, .footer { position: relative; z-index: 1; }
 .projects.is-horizontal .project { width: 360px; flex: 0 0 auto; }
 .projects.is-horizontal .project p { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 
+.hint-mob { display: none; }
+
+/* Telefon/tablet: projeler yana kaydırılan karusel */
+@media (max-width: 899px) {
+  .projects-hint { display: block; }
+  .hint-desk { display: none; }
+  .hint-mob { display: inline; }
+  .projects-viewport { width: 100%; }
+  .projects-grid {
+    display: flex; gap: 1rem; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding: 0 4vw; padding: 0.4rem 4vw 1.4rem;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .projects-grid::-webkit-scrollbar { display: none; }
+  .projects-grid .project { flex: 0 0 min(84%, 380px); scroll-snap-align: start; }
+  .projects-grid .project:hover { transform: none; }
+  .projects-grid .project p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
 /* Contact */
 .contact-inner { max-width: 720px; }
 .contact-lead { color: var(--muted); margin: -1.6rem 0 2rem; font-size: 1.1rem; }
