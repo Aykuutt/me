@@ -90,7 +90,7 @@ const PORTFOLIO = {
     },
     {
       name: "SentiMap",
-      image: "", // görseli ekleyince: "img/sentimap.png"
+      image: "img/sentimap.jpg",
       text: "Kafe ve restoranlar için müşteri yorumu yönetimi: yorumları okur, neyin sevildiğini ve neyin aksadığını sade bir dille söyler, yanıt taslağı hazırlar ve haftalık aksiyona çevirir. Gezginler için gezi planlayıcı da içerir.",
       tags: ["React", "Python (Flask)", "Google Gemini", "Data Viz"],
       repo: "https://github.com/Aykuutt/SentiMap",
