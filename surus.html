@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Sürüş Modu — Portfolyo</title>
+  <style>
+    :root { --text: #f5f5f7; --muted: #86868b; --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+    canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    a { color: inherit; text-decoration: none; }
+    .glass { background: rgba(22, 22, 23, 0.62); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; }
+
+    .hud { position: fixed; top: 16px; left: 16px; padding: 0.7rem 1rem; display: flex; gap: 1rem; align-items: center; z-index: 5; font-size: 0.9rem; }
+    .hud b { font-weight: 700; letter-spacing: -0.02em; }
+    .hud a { color: var(--muted); }
+    .hud a:hover { color: var(--text); }
+    .speed { position: fixed; left: 16px; bottom: 16px; padding: 0.6rem 1rem; z-index: 5; font-variant-numeric: tabular-nums; }
+    .speed b { font-size: 1.6rem; letter-spacing: -0.03em; }
+    .speed span { color: var(--muted); font-size: 0.8rem; margin-left: 0.3rem; }
+    .keys { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 0.55rem 1rem; z-index: 5; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+    .keys kbd { font-family: inherit; color: var(--text); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 0 0.35rem; margin: 0 0.1rem; }
+    #map { position: fixed; top: 16px; right: 16px; width: 160px; height: 160px; z-index: 5; border-radius: 50%; }
+
+    .card { position: fixed; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); z-index: 6; overflow: hidden;
+      transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s; }
+    .card.show { transform: none; opacity: 1; pointer-events: auto; }
+    .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; object-position: top; display: block; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .card .cb { padding: 1.1rem 1.25rem 1.25rem; }
+    .card .ck { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+    .card h2 { font-size: 1.4rem; letter-spacing: -0.03em; margin: 0.15rem 0 0.4rem; }
+    .card p { color: #c7c7cc; font-size: 0.9rem; line-height: 1.5; }
+    .card .tags { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; margin-top: 0.8rem; font-family: ui-monospace, "SF Mono", monospace; font-size: 0.72rem; color: var(--muted); }
+    .card .links { display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 0.55rem 1.1rem; border-radius: 999px; font-size: 0.88rem; font-weight: 500; border: 1px solid var(--text); }
+    .btn.primary { background: var(--text); color: #000; }
+
+    .start { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.85)); transition: opacity .6s; }
+    .start.hide { opacity: 0; pointer-events: none; }
+    .start .box { text-align: center; padding: 2.2rem 2.4rem; max-width: 460px; margin: 0 1rem; }
+    .start h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -0.045em; line-height: 1.05; }
+    .start p { color: var(--muted); margin: 0.8rem 0 1.4rem; line-height: 1.5; }
+    .start .btn { font-size: 1rem; padding: 0.75rem 1.8rem; cursor: pointer; }
+    .start small { display: block; color: var(--muted); margin-top: 1.2rem; font-size: 0.8rem; }
+
+    .touch { position: fixed; inset: auto 0 0 0; display: none; justify-content: space-between; padding: 0 16px 16px; z-index: 7; pointer-events: none; }
+    .touch .grp { display: flex; gap: 12px; pointer-events: auto; }
+    .touch button { width: 68px; height: 68px; border-radius: 50%; font-size: 1.5rem; color: var(--text); touch-action: none; user-select: none; -webkit-user-select: none; }
+    .touch button.on { background: rgba(245,245,247,.35); }
+    body.is-touch .touch { display: flex; }
+    body.is-touch .keys, body.is-touch .speed { display: none; }
+    body.is-touch .card { bottom: 100px; left: 16px; right: 16px; width: auto; }
+    body.is-touch .card img { display: none; }
+    body.is-touch #map { width: 110px; height: 110px; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="hud glass"><b id="hudName"></b><a href="index.html">← Klasik site</a></div>
+  <div class="speed glass"><b id="speed">0</b><span>km/s</span></div>
+  <div class="keys glass"><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> el freni · <kbd>R</kbd> başa dön</div>
+  <canvas id="map" width="320" height="320"></canvas>
+
+  <div class="card glass" id="card">
+    <img id="cardImg" alt="" hidden />
+    <div class="cb">
+      <span class="ck" id="cardKicker">Proje</span>
+      <h2 id="cardTitle"></h2>
+      <p id="cardText"></p>
+      <div class="tags" id="cardTags"></div>
+      <div class="links" id="cardLinks"></div>
+    </div>
+  </div>
+
+  <div class="touch" id="touch">
+    <div class="grp"><button class="glass" data-k="left" aria-label="Sola">◀</button><button class="glass" data-k="right" aria-label="Sağa">▶</button></div>
+    <div class="grp"><button class="glass" data-k="back" aria-label="Geri">▼</button><button class="glass" data-k="gas" aria-label="Gaz">▲</button></div>
+  </div>
+
+  <div class="start" id="start">
+    <div class="box glass">
+      <h1 id="startTitle"></h1>
+      <p>Arabayla dünyayı gez. Yol kenarındaki panolar projelerim; önündeki halkaya girince detayları açılır. Ortadaki küplere çarpıp dağıtabilirsin.</p>
+      <button class="btn primary" id="go">Sürmeye başla</button>
+      <small>Klavye: W A S D veya ok tuşları · Telefonda ekrandaki butonlar</small>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const P = window.PORTFOLIO ?? PORTFOLIO;
+    const $ = (id) => document.getElementById(id);
+    const asset = (p) => p;
+    const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+    if (isTouch) document.body.classList.add("is-touch");
+    $("hudName").textContent = P.name;
+    $("startTitle").textContent = P.name.split(" ")[0] + "'un dünyası";
+
+    // ---------- Renderer / scene ----------
+    const canvas = $("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const BG = 0x060607;
+    scene.background = new THREE.Color(BG);
+    scene.fog = new THREE.Fog(BG, 45, 170);
+
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x202022, 1.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
+    sun.shadow.bias = -0.0005;
+    scene.add(sun, sun.target);
+
+    const resize = () => {
+      const w = innerWidth, h = innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.fov = w < h ? 70 : 55;
+      camera.updateProjectionMatrix();
+    };
+    addEventListener("resize", resize);
+    resize();
+
+    // ---------- Helpers ----------
+    const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...o });
+    const box = (w, h, d, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.castShadow = me.receiveShadow = true; return me; };
+    const obstacles = []; // {x, z, r}
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // ---------- Ground ----------
+    const R = 42; // halka yol yarıçapı
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), mat(0x0c0c0e, { roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const grid = new THREE.GridHelper(500, 125, 0x242427, 0x161618);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const road = new THREE.Mesh(new THREE.RingGeometry(R - 4.5, R + 4.5, 160), mat(0x18181a, { roughness: 0.9 }));
+    road.rotation.x = -Math.PI / 2; road.position.y = 0.02; road.receiveShadow = true;
+    scene.add(road);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0x8a8a8f });
+    for (let i = 0; i < 80; i++) {
+      const a = (i / 80) * Math.PI * 2;
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 1.6), dashMat);
+      d.rotation.set(-Math.PI / 2, 0, -a);
+      d.position.set(Math.sin(a) * R, 0.03, Math.cos(a) * R);
+      scene.add(d);
+    }
+    // Başlangıç yolu
+    const startRoad = new THREE.Mesh(new THREE.PlaneGeometry(9, 56), mat(0x18181a, { roughness: 0.9 }));
+    startRoad.rotation.x = -Math.PI / 2; startRoad.position.set(0, 0.02, -(R + 4.5 + 28)); startRoad.receiveShadow = true;
+    scene.add(startRoad);
+
+    // Yere yazılan isim
+    const textTex = (() => {
+      const cv = document.createElement("canvas"); cv.width = 2048; cv.height = 600;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#f5f5f7"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "700 250px -apple-system, 'SF Pro Display', Inter, Helvetica, Arial, sans-serif";
+      g.fillText(P.name.toLocaleUpperCase("tr"), 1024, 250);
+      g.fillStyle = "#86868b"; g.font = "500 90px -apple-system, 'SF Pro Display', Inter, Helvetica, Arial, sans-serif";
+      g.fillText(P.title, 1024, 480);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+    })();
+    const nameMesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 10), new THREE.MeshBasicMaterial({ map: textTex, transparent: true }));
+    nameMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
+    nameMesh.position.set(0, 0.04, -78);
+    scene.add(nameMesh);
+
+    // ---------- 42 heykeli (küpler) ----------
+    const glyphs = {
+      4: ["1...1", "1...1", "1...1", "11111", "....1", "....1", "....1"],
+      2: ["11111", "....1", "....1", "11111", "1....", "1....", "11111"],
+    };
+    const S = 1.7, cubeMat = mat(0xf5f5f7, { roughness: 0.35 });
+    const cubeGeo = new THREE.BoxGeometry(S * 0.94, S * 0.94, S * 0.94);
+    [["4", 0], ["2", 6]].forEach(([ch, off]) => {
+      glyphs[ch].forEach((row, r) => [...row].forEach((v, c) => {
+        if (v !== "1") return;
+        const col = off + c;
+        const m = new THREE.Mesh(cubeGeo, cubeMat);
+        m.castShadow = m.receiveShadow = true;
+        m.position.set((5 - col) * S, (6 - r) * S + S / 2, 0);
+        scene.add(m);
+      }));
+    });
+    for (let col = 0; col < 11; col++) if (col !== 5) obstacles.push({ x: (5 - col) * S, z: 0, r: S * 0.75 });
+
+    // ---------- Duraklar (projeler + iletişim) ----------
+    const items = [
+      ...P.projects.map((p) => ({ kind: "Proje", ...p })),
+      { kind: "İletişim", name: "İletişim", text: "Bir proje, staj ya da sadece merhaba demek için yazabilirsin.", tags: [], contact: true },
+    ];
+    const stations = [];
+    const gap = 0.5, n = items.length;
+    const panelCanvas = (it, img) => {
+      const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 680;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#121214"; g.fillRect(0, 0, 1024, 680);
+      if (img) {
+        const s = Math.max(1024 / img.width, 560 / img.height);
+        g.save(); g.beginPath(); g.rect(0, 0, 1024, 560); g.clip();
+        g.drawImage(img, (1024 - img.width * s) / 2, 0, img.width * s, img.height * s); g.restore();
+      } else {
+        const gr = g.createLinearGradient(0, 0, 1024, 560); gr.addColorStop(0, "#1d1d1f"); gr.addColorStop(1, "#0b0b0c");
+        g.fillStyle = gr; g.fillRect(0, 0, 1024, 560);
+        g.fillStyle = "#3a3a3d"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.font = "700 220px ui-monospace, 'SF Mono', Menlo, monospace";
+        g.fillText(it.contact ? "@" : "</>", 512, 290);
+      }
+      g.fillStyle = "#f5f5f7"; g.fillRect(0, 560, 1024, 120);
+      g.fillStyle = "#000"; g.textAlign = "left"; g.textBaseline = "middle";
+      g.font = "700 62px -apple-system, 'SF Pro Display', Inter, Helvetica, Arial, sans-serif";
+      g.fillText(it.name, 40, 622);
+      g.fillStyle = "#6e6e73"; g.textAlign = "right"; g.font = "600 34px -apple-system, Inter, Helvetica, Arial, sans-serif";
+      g.fillText(it.kind.toLocaleUpperCase("tr"), 984, 624);
+      return cv;
+    };
+    const postMat = mat(0x2a2a2d, { roughness: 0.4, metalness: 0.4 });
+    items.forEach((it, i) => {
+      const a = -Math.PI + gap + (i * (Math.PI * 2 - gap * 2)) / (n - 1);
+      const px = Math.sin(a) * (R + 9), pz = Math.cos(a) * (R + 9);
+      const grp = new THREE.Group();
+      grp.position.set(px, 0, pz);
+      grp.lookAt(0, 0, 0);
+      scene.add(grp);
+
+      const tex = new THREE.CanvasTexture(panelCanvas(it, null));
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+      panel.position.y = 5.6;
+      grp.add(panel);
+      const frame = box(9.3, 6.3, 0.25, postMat); frame.position.set(0, 5.6, -0.15); grp.add(frame);
+      [-4.3, 4.3].forEach((x) => { const post = box(0.35, 8.8, 0.35, postMat); post.position.set(x, 4.4, -0.2); grp.add(post); });
+      if (it.image) {
+        const im = new Image();
+        im.onload = () => { tex.image = panelCanvas(it, im); tex.needsUpdate = true; };
+        im.src = asset(it.image);
+      }
+
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(grp.quaternion);
+      [-4.3, 4.3].forEach((x) => obstacles.push({ x: px + right.x * x, z: pz + right.z * x, r: 0.6 }));
+
+      // Panelin önündeki halka (girince kart açılır)
+      const zx = Math.sin(a) * R, zz = Math.cos(a) * R;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.9, 64), new THREE.MeshBasicMaterial({ color: 0xf5f5f7, transparent: true, opacity: 0.35 }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(zx, 0.05, zz);
+      scene.add(ring);
+      stations.push({ it, x: zx, z: zz, a, ring });
+    });
+
+    // ---------- Ağaçlar / taşlar ----------
+    const treeMat = mat(0x3b3b3f, { roughness: 0.8 }), trunkMat = mat(0x1c1c1e);
+    const coneGeo = new THREE.ConeGeometry(1.4, 3.6, 6), trunkGeo = new THREE.CylinderGeometry(0.25, 0.3, 1.2, 6);
+    let placed = 0;
+    while (placed < 90) {
+      const x = rand(-140, 140), z = rand(-140, 140), d = Math.hypot(x, z);
+      if (Math.abs(d - R) < 16 || d < 14 || (Math.abs(x) < 9 && z < -R + 4 && z > -105)) continue;
+      if (Math.abs(x) < 20 && z > -88 && z < -68) continue;
+      const t = new THREE.Group();
+      const sc = rand(0.7, 1.5);
+      const cone = new THREE.Mesh(coneGeo, treeMat); cone.position.y = 2.9; cone.castShadow = true;
+      const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 0.6; tr.castShadow = true;
+      t.add(cone, tr); t.scale.setScalar(sc); t.position.set(x, 0, z); t.rotation.y = rand(0, 6);
+      scene.add(t);
+      obstacles.push({ x, z, r: 0.6 * sc });
+      placed++;
+    }
+
+    // ---------- İtilebilen veri küpleri ----------
+    const toys = [];
+    const toyGeo = new THREE.BoxGeometry(1, 1, 1);
+    const toyMats = [mat(0xf5f5f7, { roughness: 0.3 }), mat(0x86868b, { roughness: 0.4 }), mat(0x2c2c2e, { roughness: 0.4 })];
+    const addToy = (x, z, y = 0.5) => {
+      const m = new THREE.Mesh(toyGeo, toyMats[toys.length % 3]);
+      m.castShadow = m.receiveShadow = true; m.position.set(x, y, z);
+      scene.add(m); toys.push({ m, vx: 0, vz: 0, vy: 0, sx: 0, sz: 0 });
+    };
+    // Başlangıç yolunda bir küp piramidi
+    for (let row = 0; row < 4; row++) for (let c = 0; c <= 3 - row; c++) addToy((c - (3 - row) / 2) * 1.05, -R - 14, 0.5 + row * 1.0);
+    for (let i = 0; i < 26; i++) { const a = rand(0, Math.PI * 2), d = rand(16, R - 8); addToy(Math.sin(a) * d, Math.cos(a) * d); }
+
+    // ---------- Araba ----------
+    const car = new THREE.Group();
+    const chassis = new THREE.Group();
+    car.add(chassis);
+    const white = mat(0xf5f5f7, { roughness: 0.25, metalness: 0.2 });
+    const glass = mat(0x0a0a0c, { roughness: 0.1, metalness: 0.6 });
+    const black = mat(0x111113, { roughness: 0.8 });
+    const body = box(1.9, 0.55, 3.9, white); body.position.y = 0.72; chassis.add(body);
+    const nose = box(1.8, 0.3, 0.9, white); nose.position.set(0, 0.55, 1.75); chassis.add(nose);
+    const cabin = box(1.55, 0.55, 1.9, glass); cabin.position.set(0, 1.25, -0.25); chassis.add(cabin);
+    const roof = box(1.45, 0.08, 1.6, white); roof.position.set(0, 1.55, -0.3); chassis.add(roof);
+    const spoiler = box(1.8, 0.08, 0.4, black); spoiler.position.set(0, 1.25, -1.85); chassis.add(spoiler);
+    [-0.6, 0.6].forEach((x) => { const s = box(0.08, 0.3, 0.1, black); s.position.set(x, 1.08, -1.85); chassis.add(s); });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2d2d });
+    [-0.65, 0.65].forEach((x) => {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.05), lightMat); h.position.set(x, 0.78, 1.96); chassis.add(h);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.05), tailMat); t.position.set(x, 0.85, -1.96); chassis.add(t);
+    });
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheels = [], frontPivots = [];
+    [[0.98, 1.25, true], [-0.98, 1.25, true], [0.98, -1.25, false], [-0.98, -1.25, false]].forEach(([x, z, front]) => {
+      const pivot = new THREE.Group(); pivot.position.set(x, 0.42, z);
+      const w = new THREE.Mesh(wheelGeo, black); w.castShadow = true;
+      const hub = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.18), white); w.add(hub);
+      pivot.add(w); car.add(pivot);
+      wheels.push(w); if (front) frontPivots.push(pivot);
+    });
+    const head = new THREE.SpotLight(0xffffff, 80, 50, 0.55, 0.6, 1.2);
+    head.position.set(0, 1, 1.6); head.target.position.set(0, 0, 12);
+    car.add(head, head.target);
+    scene.add(car);
+
+    // ---------- Kontroller ----------
+    const keys = { gas: 0, back: 0, left: 0, right: 0, boost: 0, brake: 0 };
+    const keyMap = { KeyW: "gas", ArrowUp: "gas", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left",
+      KeyD: "right", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "brake" };
+    let started = false;
+    const start = () => { if (started) return; started = true; $("start").classList.add("hide"); };
+    $("go").addEventListener("click", start);
+    addEventListener("keydown", (e) => {
+      if (keyMap[e.code]) { keys[keyMap[e.code]] = 1; e.preventDefault(); start(); }
+      if (e.code === "KeyR") reset();
+    });
+    addEventListener("keyup", (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = 0; });
+    document.querySelectorAll("#touch button").forEach((b) => {
+      const k = b.dataset.k;
+      const on = (e) => { e.preventDefault(); keys[k] = 1; b.classList.add("on"); start(); };
+      const off = (e) => { e.preventDefault(); keys[k] = 0; b.classList.remove("on"); };
+      b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off);
+      b.addEventListener("pointercancel", off); b.addEventListener("pointerleave", off);
+    });
+
+    // ---------- Fizik durumu ----------
+    const st = { x: 0, z: -R - 50, th: 0, speed: 0, vx: 0, vz: 0, steer: 0 };
+    const reset = () => Object.assign(st, { x: 0, z: -R - 50, th: 0, speed: 0, vx: 0, vz: 0, steer: 0 });
+
+    // ---------- Kart ----------
+    let active = null;
+    const card = $("card");
+    const showCard = (it) => {
+      if (active === it) return;
+      active = it;
+      if (!it) { card.classList.remove("show"); return; }
+      $("cardKicker").textContent = it.kind;
+      $("cardTitle").textContent = it.name;
+      $("cardText").textContent = it.text;
+      $("cardTags").innerHTML = (it.tags || []).map((t) => `<span>${t.replace(/</g, "&lt;")}</span>`).join("");
+      const img = $("cardImg");
+      if (it.image) { img.src = asset(it.image); img.hidden = false; } else img.hidden = true;
+      const c = P.contact || {}, links = [];
+      const L = (href, label, primary) => { const a = document.createElement("a"); a.href = href; a.textContent = label; a.className = "btn" + (primary ? " primary" : ""); if (!href.startsWith("mailto:")) { a.target = "_blank"; a.rel = "noopener"; } return a; };
+      if (it.contact) {
+        if (c.email) links.push(L("mailto:" + c.email, "E-posta", true));
+        if (c.github) links.push(L(c.github, "GitHub"));
+        if (c.linkedin) links.push(L(c.linkedin, "LinkedIn"));
+      } else {
+        if (it.demo) links.push(L(it.demo, "Canlı Demo", true));
+        if (it.repo) links.push(L(it.repo, "GitHub", !it.demo));
+      }
+      $("cardLinks").replaceChildren(...links);
+      card.classList.add("show");
+    };
+
+    // ---------- Mini harita ----------
+    const map = $("map"), mg = map.getContext("2d");
+    const drawMap = () => {
+      const W = 320, c = W / 2, s = c / 95;
+      mg.clearRect(0, 0, W, W);
+      mg.fillStyle = "rgba(22,22,23,.72)"; mg.beginPath(); mg.arc(c, c, c, 0, 7); mg.fill();
+      const toMap = (x, z) => [c - x * s, c - z * s];
+      mg.strokeStyle = "rgba(255,255,255,.18)"; mg.lineWidth = 9 * s * 2; mg.beginPath(); mg.arc(c, c, R * s, 0, 7); mg.stroke();
+      mg.fillStyle = "#f5f5f7"; mg.fillRect(c - 9 * s, c - 2 * s, 18 * s, 4 * s);
+      stations.forEach((t) => { const [x, y] = toMap(t.x, t.z); mg.fillStyle = t.it === active ? "#fff" : "#86868b"; mg.beginPath(); mg.arc(x, y, t.it === active ? 9 : 6, 0, 7); mg.fill(); });
+      const [cx, cy] = toMap(st.x, st.z);
+      mg.save(); mg.translate(cx, cy); mg.rotate(Math.PI - st.th);
+      mg.fillStyle = "#fff"; mg.beginPath(); mg.moveTo(0, -13); mg.lineTo(9, 10); mg.lineTo(0, 5); mg.lineTo(-9, 10); mg.closePath(); mg.fill();
+      mg.restore();
+    };
+
+    // ---------- Döngü ----------
+    const clock = new THREE.Clock();
+    const camPos = new THREE.Vector3(0, 9, st.z - 14), camLook = new THREE.Vector3();
+    camera.position.copy(camPos);
+    let t = 0;
+
+    const tick = () => {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      t += dt;
+
+      // sürüş
+      const max = keys.boost ? 34 : 22;
+      const throttle = keys.gas - keys.back;
+      if (throttle > 0) st.speed += (st.speed < 0 ? 40 : 20) * dt;
+      else if (throttle < 0) st.speed -= (st.speed > 0 ? 40 : 12) * dt;
+      st.speed *= Math.exp(-(throttle ? 0.35 : 1.4) * dt);
+      if (keys.brake) st.speed *= Math.exp(-2.2 * dt);
+      st.speed = THREE.MathUtils.clamp(st.speed, -9, max);
+      if (!throttle && Math.abs(st.speed) < 0.05) st.speed = 0;
+
+      const steerIn = keys.left - keys.right;
+      st.steer += (steerIn - st.steer) * Math.min(1, 8 * dt);
+      const sf = THREE.MathUtils.clamp(st.speed / 14, -1, 1);
+      st.th += st.steer * 2.3 * sf * dt * (keys.brake ? 1.5 : 1);
+
+      const fx = Math.sin(st.th), fz = Math.cos(st.th);
+      const grip = keys.brake ? 1.6 : 9;
+      st.vx += (fx * st.speed - st.vx) * Math.min(1, grip * dt);
+      st.vz += (fz * st.speed - st.vz) * Math.min(1, grip * dt);
+      st.x += st.vx * dt; st.z += st.vz * dt;
+
+      // çarpışma
+      for (const o of obstacles) {
+        const dx = st.x - o.x, dz = st.z - o.z, d = Math.hypot(dx, dz), min = o.r + 1.3;
+        if (d < min && d > 0.0001) {
+          st.x = o.x + (dx / d) * min; st.z = o.z + (dz / d) * min;
+          const dot = (st.vx * dx + st.vz * dz) / d;
+          if (dot < 0) { st.vx -= (dx / d) * dot * 1.4; st.vz -= (dz / d) * dot * 1.4; }
+          st.speed *= 0.6;
+        }
+      }
+      const dc = Math.hypot(st.x, st.z);
+      if (dc > 150) { st.x *= 150 / dc; st.z *= 150 / dc; st.speed *= 0.5; }
+
+      car.position.set(st.x, 0, st.z);
+      car.rotation.y = st.th;
+      chassis.rotation.z = -st.steer * Math.abs(sf) * 0.06;
+      chassis.rotation.x = -(throttle * 0.02) * Math.sign(st.speed || 1);
+      wheels.forEach((w) => (w.rotation.x += (st.speed * dt) / 0.42));
+      frontPivots.forEach((p) => (p.rotation.y = st.steer * 0.45));
+
+      // küpler
+      for (const b of toys) {
+        const dx = b.m.position.x - st.x, dz = b.m.position.z - st.z, d = Math.hypot(dx, dz);
+        if (d < 2.1 && b.m.position.y < 2.5) {
+          const nx = dx / (d || 1), nz = dz / (d || 1);
+          const push = Math.max(2, Math.hypot(st.vx, st.vz) * 1.15);
+          b.vx = st.vx * 0.6 + nx * push; b.vz = st.vz * 0.6 + nz * push;
+          b.vy = Math.min(9, 2 + Math.abs(st.speed) * 0.3);
+          b.sx = rand(-6, 6); b.sz = rand(-6, 6);
+          st.speed *= 0.96;
+        }
+        b.vy -= 22 * dt;
+        b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt; b.m.position.y += b.vy * dt;
+        if (b.m.position.y <= 0.5) {
+          b.m.position.y = 0.5; b.vy = Math.abs(b.vy) > 3 ? -b.vy * 0.3 : 0;
+          const f = Math.exp(-3 * dt); b.vx *= f; b.vz *= f; b.sx *= f; b.sz *= f;
+          if (Math.abs(b.vx) + Math.abs(b.vz) < 0.3) { b.m.rotation.x = Math.round(b.m.rotation.x / (Math.PI / 2)) * (Math.PI / 2); b.m.rotation.z = Math.round(b.m.rotation.z / (Math.PI / 2)) * (Math.PI / 2); }
+        }
+        b.m.rotation.x += b.sx * dt; b.m.rotation.z += b.sz * dt;
+      }
+
+      // duraklar
+      let near = null;
+      for (const s of stations) {
+        const on = Math.hypot(st.x - s.x, st.z - s.z) < 4.2;
+        s.ring.material.opacity = on ? 0.9 : 0.25 + Math.sin(t * 3 + s.a * 3) * 0.1;
+        s.ring.scale.setScalar(on ? 1.08 : 1);
+        if (on) near = s.it;
+      }
+      showCard(near);
+
+      // kamera
+      const back = 13 + Math.abs(st.speed) * 0.18;
+      camPos.set(st.x - fx * back, 7.5 + Math.abs(st.speed) * 0.08, st.z - fz * back);
+      camera.position.lerp(camPos, 1 - Math.exp(-4 * dt));
+      camLook.set(st.x + fx * 4, 1.2, st.z + fz * 4);
+      camera.lookAt(camLook);
+
+      sun.position.set(st.x + 30, 55, st.z + 20);
+      sun.target.position.set(st.x, 0, st.z);
+
+      $("speed").textContent = Math.round(Math.abs(st.speed) * 4.2);
+      drawMap();
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  </script>
+</body>
+</html>
