@@ -7,14 +7,16 @@
   <style>
     :root { --text: #f5f5f7; --muted: #86868b; --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", Arial, sans-serif; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+    html, body { height: 100%; overflow: hidden; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; background: #000; color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+    #app { position: fixed; inset: 0; }
+    body.rot #app { inset: auto; top: 0; left: 0; transform-origin: 0 0; }
     canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     a { color: inherit; text-decoration: none; }
     [hidden] { display: none !important; }
     .glass { background: rgba(22, 22, 23, 0.62); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
       border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; }
 
-    .hud { position: fixed; top: 16px; left: 16px; padding: 0.6rem 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem 0.9rem; align-items: center; z-index: 5; font-size: 0.88rem; max-width: calc(100vw - 200px); }
+    .hud { position: fixed; top: 16px; left: 16px; padding: 0.6rem 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem 0.9rem; align-items: center; z-index: 5; font-size: 0.88rem; max-width: calc(var(--W, 100vw) - 200px); }
     .hud b { font-weight: 700; letter-spacing: -0.02em; }
     .hud a { color: var(--muted); }
     .hud a:hover { color: var(--text); }
@@ -32,7 +34,7 @@
       transition: opacity .4s, transform .4s; font-weight: 600; pointer-events: none; white-space: nowrap; }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    .card { position: fixed; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px)); z-index: 6; overflow: hidden;
+    .card { position: fixed; right: 16px; bottom: 16px; width: min(380px, calc(var(--W, 100vw) - 32px)); z-index: 6; overflow: hidden;
       transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s; }
     .card.show { transform: none; opacity: 1; pointer-events: auto; }
     .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; object-position: top; display: block; border-bottom: 1px solid rgba(255,255,255,.1); }
@@ -65,38 +67,37 @@
     body.is-touch .card { bottom: 100px; left: 16px; right: 16px; width: auto; }
     body.is-touch .card img { display: none; }
     body.is-touch #map { width: 110px; height: 110px; }
-    body.is-touch .hud { max-width: calc(100vw - 150px); font-size: 0.8rem; }
+    body.is-touch .hud { max-width: calc(var(--W, 100vw) - 150px); font-size: 0.8rem; }
 
     .rotate { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 1rem 1.3rem; text-align: center; display: none;
-      font-size: 0.9rem; line-height: 1.45; width: min(280px, calc(100vw - 48px)); pointer-events: none; }
+      font-size: 0.9rem; line-height: 1.45; width: min(280px, calc(var(--W, 100vw) - 48px)); pointer-events: none; }
     .rotate b { display: block; font-size: 2rem; margin-bottom: 0.3rem; }
-    @media (orientation: portrait) { body.is-touch.driving .rotate { display: block; animation: fadeout 0.6s 4s forwards; } }
+    body.rot .rotate { display: block; animation: fadeout 0.6s 3.5s forwards; }
     @keyframes fadeout { to { opacity: 0; } }
 
     /* Telefon yatay: alçak ekran için sıkı yerleşim */
-    @media (orientation: landscape) and (max-height: 520px) {
-      body.is-touch .hud { top: 8px; left: 8px; padding: 0.35rem 0.6rem; gap: 0.35rem 0.6rem; font-size: 0.72rem; max-width: calc(100vw - 120px); border-radius: 14px; }
-      body.is-touch .hud b { display: none; }
-      body.is-touch #map { top: 8px; right: 8px; width: 88px; height: 88px; }
-      body.is-touch .toast { top: 52px; font-size: 0.85rem; padding: 0.5rem 1rem; }
-      body.is-touch .touch { padding: 0 10px 10px; }
-      body.is-touch .touch .grp { gap: 8px; }
-      body.is-touch .touch button { width: 60px; height: 60px; font-size: 1.25rem; }
-      body.is-touch .card { left: 50%; right: auto; bottom: 8px; width: min(340px, calc(100vw - 300px)); margin-left: calc(min(340px, calc(100vw - 300px)) / -2); border-radius: 16px; }
-      body.is-touch .card .cb { padding: 0.7rem 0.9rem 0.8rem; }
-      body.is-touch .card h2 { font-size: 1.1rem; margin: 0.05rem 0 0.25rem; }
-      body.is-touch .card p { font-size: 0.78rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      body.is-touch .card .tags { display: none; }
-      body.is-touch .card .links { margin-top: 0.6rem; gap: 0.4rem; }
-      body.is-touch .card .btn { padding: 0.4rem 0.85rem; font-size: 0.78rem; }
-      .start .box { padding: 1.2rem 1.6rem; }
-      .start h1 { font-size: 1.8rem; }
-      .start p { margin: 0.5rem 0 0.9rem; font-size: 0.85rem; }
-      .start small { margin-top: 0.7rem; }
-    }
+    body.land .hud { top: 8px; left: 8px; padding: 0.35rem 0.6rem; gap: 0.35rem 0.6rem; font-size: 0.72rem; max-width: calc(var(--W, 100vw) - 120px); border-radius: 14px; }
+    body.land .hud b { display: none; }
+    body.land #map { top: 8px; right: 8px; width: 88px; height: 88px; }
+    body.land .toast { top: 52px; font-size: 0.85rem; padding: 0.5rem 1rem; }
+    body.land .touch { padding: 0 10px 10px; }
+    body.land .touch .grp { gap: 8px; }
+    body.land .touch button { width: 60px; height: 60px; font-size: 1.25rem; }
+    body.land .card { left: 50%; right: auto; bottom: 8px; width: min(340px, calc(var(--W, 100vw) - 300px)); margin-left: calc(min(340px, calc(var(--W, 100vw) - 300px)) / -2); border-radius: 16px; }
+    body.land .card .cb { padding: 0.7rem 0.9rem 0.8rem; }
+    body.land .card h2 { font-size: 1.1rem; margin: 0.05rem 0 0.25rem; }
+    body.land .card p { font-size: 0.78rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    body.land .card .tags { display: none; }
+    body.land .card .links { margin-top: 0.6rem; gap: 0.4rem; }
+    body.land .card .btn { padding: 0.4rem 0.85rem; font-size: 0.78rem; }
+    body.land .start .box { padding: 1.2rem 1.6rem; }
+    body.land .start h1 { font-size: 1.8rem; }
+    body.land .start p { margin: 0.5rem 0 0.9rem; font-size: 0.85rem; }
+    body.land .start small { margin-top: 0.7rem; }
   </style>
 </head>
 <body>
+  <div id="app">
   <canvas id="c"></canvas>
 
   <div class="hud glass">
@@ -111,7 +112,7 @@
   <div class="keys glass"><kbd>W A S D</kbd>/<kbd>oklar</kbd> sür · <kbd>Shift</kbd> turbo · <kbd>Space</kbd> drift · <kbd>N</kbd> gece/gündüz · <kbd>C</kbd> araba · <kbd>M</kbd> ses · <kbd>R</kbd> başa dön</div>
   <canvas id="map" width="320" height="320"></canvas>
   <div class="toast glass" id="toast"></div>
-  <div class="rotate glass"><b>↻</b>Telefonu yan çevirirsen daha rahat sürersin.</div>
+  <div class="rotate glass"><b>↻</b>Telefonu yan çevir, oyun yatay açıldı.</div>
 
   <div class="card glass" id="card">
     <img id="cardImg" alt="" hidden />
@@ -138,6 +139,8 @@
       <small>Klavye: W A S D veya ok tuşları · Telefonda ekrandaki butonlar</small>
       <small>Motor sesi: <a href="https://opengameart.org/content/car-engine-loop-96khz-4s" target="_blank" rel="noopener">qubodup</a> (CC-BY 3.0) ve <a href="https://opengameart.org/content/racing-car-engine-sound-loops" target="_blank" rel="noopener">domasx2</a> (CC0)</small>
     </div>
+  </div>
+
   </div>
 
   <script src="data.js"></script>
@@ -175,7 +178,14 @@
 
     let baseFov = 55;
     const resize = () => {
-      const w = innerWidth, h = innerHeight;
+      // Telefon dik tutuluyorsa (iPhone ya da otomatik döndürme kapalı) oyunu 90° çevirip yatay göster
+      const vw = innerWidth, vh = innerHeight, rot = isTouch && vh > vw;
+      const w = rot ? vh : vw, h = rot ? vw : vh, app = $("app");
+      document.body.classList.toggle("rot", rot);
+      document.body.classList.toggle("land", isTouch && h <= 520);
+      document.documentElement.style.setProperty("--W", w + "px");
+      if (rot) Object.assign(app.style, { width: w + "px", height: h + "px", transform: `translate(${vw}px, 0) rotate(90deg)` });
+      else app.removeAttribute("style");
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       baseFov = w < h ? 70 : 55;
@@ -183,6 +193,8 @@
       camera.updateProjectionMatrix();
     };
     addEventListener("resize", resize);
+    addEventListener("orientationchange", () => setTimeout(resize, 250));
+    addEventListener("contextmenu", (e) => e.preventDefault());
     resize();
 
     // ---------- Yardımcılar ----------
