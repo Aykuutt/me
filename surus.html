@@ -260,6 +260,61 @@
     const groundH = (x, z) =>
       Math.abs(x) < RAMP.half && z > RAMP.z0 && z < RAMP.z0 + RAMP.len ? ((z - RAMP.z0) / RAMP.len) * RAMP.h : 0;
 
+    // ---------- Canlı skorbord (GoatCounter ziyaretçi sayıları) ----------
+    const BOARD = { x: -11, z: -70 };
+    const boardStats = [
+      { label: "ZİYARETÇİ", path: "TOTAL", value: null, shown: 0 },
+      { label: "SÜRÜCÜ", path: location.pathname, value: null, shown: 0 },
+      { label: "KRİSTAL AVCISI", path: "kristal-avcisi", value: null, shown: 0 },
+    ];
+    const boardCv = document.createElement("canvas"); boardCv.width = 1024; boardCv.height = 400;
+    const boardTex = new THREE.CanvasTexture(boardCv); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = 8;
+    const drawBoard = (t = 0) => {
+      const g = boardCv.getContext("2d");
+      g.fillStyle = "#0b0b0d"; g.fillRect(0, 0, 1024, 400);
+      g.fillStyle = "rgba(255,255,255,0.035)";
+      for (let y = 6; y < 400; y += 8) for (let x = 6; x < 1024; x += 8) g.fillRect(x, y, 3, 3); // LED ızgarası
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#f5f5f7"; g.font = `700 40px ${FONT}`; g.fillText("CANLI SKORBORD", 512, 50);
+      g.fillStyle = Math.sin(t * 4) > 0 ? "#ff3b30" : "#5a1512"; g.beginPath(); g.arc(330, 50, 9, 0, 7); g.fill();
+      boardStats.forEach((s, i) => {
+        const cx = 175 + i * 337;
+        const txt = s.value === null ? "—" : Math.round(s.shown).toLocaleString("tr-TR");
+        g.shadowColor = "#ffb800"; g.shadowBlur = 28; g.fillStyle = "#ffcf3f";
+        g.font = `700 ${txt.length > 6 ? 88 : 112}px ui-monospace, 'SF Mono', Menlo, Consolas, monospace`;
+        g.fillText(txt, cx, 205);
+        g.shadowBlur = 0; g.fillStyle = "#a1a1a6"; g.font = `600 30px ${FONT}`; g.fillText(s.label, cx, 320);
+        if (i) { g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(cx - 170, 110, 2, 240); }
+      });
+      boardTex.needsUpdate = true;
+    };
+    drawBoard();
+    const board = new THREE.Group();
+    board.position.set(BOARD.x, 0, BOARD.z); board.rotation.y = Math.PI - 0.45; // başlangıçtaki arabaya dönük
+    const boardFrameMat = mat(0x2a2a2d, { roughness: 0.4, metalness: 0.5 });
+    const boardFace = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.7), new THREE.MeshBasicMaterial({ map: boardTex }));
+    boardFace.position.y = 5.2; board.add(boardFace);
+    const boardBack = box(12.4, 5.1, 0.35, boardFrameMat); boardBack.position.set(0, 5.2, -0.2); board.add(boardBack);
+    [-4.5, 4.5].forEach((x) => { const p = box(0.4, 3, 0.4, boardFrameMat); p.position.set(x, 1.5, -0.2); board.add(p); blockers.push(p); });
+    blockers.push(boardFace, boardBack);
+    scene.add(board);
+    board.updateMatrixWorld();
+    [-4.5, 4.5].forEach((x) => { const v = new THREE.Vector3(x, 0, -0.2).applyMatrix4(board.matrixWorld); obstacles.push({ x: v.x, z: v.z, r: 0.5 }); });
+    if (P.goatcounter) {
+      boardStats.forEach((s) => {
+        fetch(`https://${P.goatcounter}.goatcounter.com/counter/${encodeURIComponent(s.path)}.json`)
+          .then((r) => (r.status === 404 ? { count: "0" } : r.ok ? r.json() : null))
+          .then((j) => { if (j) s.value = parseInt(String(j.count).replace(/\D/g, ""), 10) || 0; })
+          .catch(() => {});
+      });
+    }
+    let boardT = 0;
+    const animateBoard = (dt) => {
+      boardT += dt;
+      boardStats.forEach((s) => { if (s.value !== null) s.shown += (s.value - s.shown) * Math.min(1, dt * 2.5) + (s.value > s.shown ? 0.02 : 0); if (s.shown > (s.value ?? 0)) s.shown = s.value ?? 0; });
+      if (Math.floor(boardT * 8) !== Math.floor((boardT - dt) * 8)) drawBoard(boardT); // saniyede ~8 kez yeniden çiz
+    };
+
     // ---------- 42 heykeli ----------
     const glyphs = {
       4: ["1...1", "1...1", "1...1", "11111", "....1", "....1", "....1"],
@@ -792,6 +847,7 @@
       const toMap = (x, z) => [c - x * s, c - z * s];
       mg.strokeStyle = "rgba(255,255,255,.18)"; mg.lineWidth = 18 * s; mg.beginPath(); mg.arc(c, c, R * s, 0, 7); mg.stroke();
       mg.fillStyle = "#f5f5f7"; mg.fillRect(c - 9 * s, c - 2 * s, 18 * s, 4 * s);
+      { const [bx, by] = toMap(BOARD.x, BOARD.z); mg.fillStyle = "#ffcf3f"; mg.fillRect(bx - 7, by - 4, 14, 8); }
       gems.forEach((g) => { if (g.got) return; const [x, y] = toMap(g.x, g.z); mg.fillStyle = "rgba(255,255,255,.55)"; mg.fillRect(x - 2.5, y - 2.5, 5, 5); });
       stations.forEach((t) => {
         const [x, y] = toMap(t.x, t.z), on = t.it === active;
@@ -954,7 +1010,10 @@
           blip(880, 0.14); setTimeout(() => blip(1320, 0.16), 70);
           for (let i = 0; i < 6; i++) puff(g.x, g.m.position.y, g.z, 1.5);
           updateFound();
-          if (gemsGot === gems.length) toast("Tüm veri kristallerini topladın! 💎");
+          if (gemsGot === gems.length) {
+            toast("Tüm veri kristallerini topladın! 💎 Skorborda yazıldın.");
+            try { window.goatcounter && window.goatcounter.count && window.goatcounter.count({ path: "kristal-avcisi", title: "Tüm kristalleri topladı", event: true }); } catch {}
+          }
         }
       }
 
@@ -999,6 +1058,7 @@
       sky.position.copy(camera.position);
       clouds.rotation.y += dt * 0.004;
       animateLife(t, dt);
+      animateBoard(dt);
       sun.target.position.set(st.x, 0, st.z);
 
       // --- motor sesi ---
@@ -1033,7 +1093,7 @@
       renderer.render(scene, camera);
       requestAnimationFrame(tick);
     };
-    window.__drive = { st, keys, stations, gems, start, applyTheme };
+    window.__drive = { st, keys, stations, gems, start, applyTheme, boardStats };
     tick();
   </script>
 </body>

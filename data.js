@@ -19,6 +19,10 @@ const PORTFOLIO = {
   ],
   cv: "", // örn: "cv.pdf" — boş bırakırsan CV butonu gizlenir
 
+  // Ziyaretçi sayacı: goatcounter.com'da açtığın hesabın kodu (örn. "aykut" → aykut.goatcounter.com).
+  // Boş bırakırsan sayaç çalışmaz, sürüş modundaki skorbord "—" gösterir.
+  goatcounter: "",
+
   about: [
     // İlk paragraf, kaydırdıkça kelime kelime aydınlanan büyük yazı
     "Veri, yazılım ve tasarımın kesiştiği yerde çalışan bir geliştiriciyim. Sayılarla konuşmayı, temiz kod yazmayı ve öğrendiklerimi projelere dönüştürmeyi seviyorum.",
@@ -143,3 +147,12 @@ const PORTFOLIO = {
     formEndpoint: "",
   },
 };
+
+// GoatCounter sayacını yükle (her iki sayfa da data.js'i yüklüyor). Localhost'ta saymaz.
+if (PORTFOLIO.goatcounter) {
+  const gcScript = document.createElement("script");
+  gcScript.async = true;
+  gcScript.src = "https://gc.zgo.at/count.js";
+  gcScript.dataset.goatcounter = "https://" + PORTFOLIO.goatcounter + ".goatcounter.com/count";
+  document.head.appendChild(gcScript);
+}
